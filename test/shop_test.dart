@@ -379,4 +379,22 @@ void main() {
     expect(r.dealIncome, 300000);
     expect(r.dealCash, 300000);
   });
+
+  test('loose items: price per kg, bill by weight', () {
+    final rice = Product(
+      id: 'p2',
+      nameEn: 'Rice',
+      barcode: 'KF000001',
+      salePrice: 40000, // Rs 400 per kg
+      unit: Unit.kg,
+    );
+    shop.saveProduct(rice);
+    final sale = shop.sell([
+      SaleRequestLine(rice, 0.2),
+      SaleRequestLine(rice, 0.5),
+      SaleRequestLine(rice, 100 * 100 / rice.salePrice), // "Rs 100 worth"
+    ]);
+    expect(sale.lines.map((l) => l.total).toList(), [8000, 20000, 10000]);
+    expect(sale.total, 38000);
+  });
 }
