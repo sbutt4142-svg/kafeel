@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'app/app_state.dart';
 import 'data/store.dart';
 import 'ui/home_screen.dart';
+import 'ui/staff.dart';
 import 'ui/widgets.dart';
 
 Future<void> main() async {
@@ -37,7 +38,11 @@ class KafeelApp extends StatelessWidget {
             textDirection: state.urdu ? TextDirection.rtl : TextDirection.ltr,
             child: child!,
           ),
-          home: state.isSetUp ? const HomeScreen() : const SetupScreen(),
+          home: !state.isSetUp
+              ? const SetupScreen()
+              : state.locked
+              ? const LockScreen()
+              : const HomeScreen(),
         ),
       ),
     );

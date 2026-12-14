@@ -316,6 +316,7 @@ class Sale {
   final List<SaleLine> lines;
   final String? customerId; // set when sold on credit
   final int discount; // paisa off the whole bill
+  final String soldBy; // owner or cashier name, empty if PINs are off
   bool cancelled;
 
   Sale({
@@ -324,6 +325,7 @@ class Sale {
     required this.lines,
     this.customerId,
     this.discount = 0,
+    this.soldBy = '',
     this.cancelled = false,
   });
 
@@ -338,6 +340,7 @@ class Sale {
     'lines': lines.map((l) => l.toMap()).toList(),
     'customerId': customerId,
     'discount': discount,
+    'soldBy': soldBy,
     'cancelled': cancelled,
   };
 
@@ -349,6 +352,7 @@ class Sale {
         .toList(),
     customerId: m['customerId'] as String?,
     discount: (m['discount'] ?? 0) as int,
+    soldBy: (m['soldBy'] ?? '') as String,
     cancelled: (m['cancelled'] ?? false) as bool,
   );
 }

@@ -112,6 +112,10 @@ class _SaleScreenState extends State<SaleScreen> {
     final app = AppScope.of(context);
     final p = app.shop.productByBarcode(code);
     if (p != null) return _add(p);
+    if (!app.isOwner) {
+      toast(context, '${app.t('unknown_code')}. ${app.t('ask_owner')}');
+      return;
+    }
     final created = await editProduct(context, barcode: code);
     if (created != null) await _add(created);
   }
@@ -224,6 +228,7 @@ class _SaleScreenState extends State<SaleScreen> {
       (s) => s.sell(
         lines,
         customerId: customerId,
+        soldBy: app.userName ?? '',
         discount: total == 0 ? 0 : discount,
       ),
     );
@@ -263,11 +268,12 @@ class _SaleScreenState extends State<SaleScreen> {
       appBar: AppBar(
         title: Text(t('sale')),
         actions: [
-          IconButton(
-            tooltip: t('last_sale_cancel'),
-            icon: const Icon(Icons.undo),
-            onPressed: () => _cancelLast(app),
-          ),
+          if (app.isOwner)
+            IconButton(
+              tooltip: t('last_sale_cancel'),
+              icon: const Icon(Icons.undo),
+              onPressed: () => _cancelLast(app),
+            ),
         ],
       ),
       body: ListView(
@@ -303,16 +309,17 @@ class _SaleScreenState extends State<SaleScreen> {
                   ),
                   const SizedBox(width: 8),
                   // Discount on the whole bill; shows the amount once given.
-                  TextButton.icon(
-                    onPressed: cart.isEmpty ? null : _askDiscount,
-                    icon: const Icon(Icons.sell_outlined),
-                    label: Text(
-                      discount > 0
-                          ? '- ${rs(discount.clamp(0, subtotal))}'
-                          : t('discount'),
-                      style: const TextStyle(fontSize: 16),
+                  if (app.isOwner)
+                    TextButton.icon(
+                      onPressed: cart.isEmpty ? null : _askDiscount,
+                      icon: const Icon(Icons.sell_outlined),
+                      label: Text(
+                        discount > 0
+                            ? '- ${rs(discount.clamp(0, subtotal))}'
+                            : t('discount'),
+                        style: const TextStyle(fontSize: 16),
+                      ),
                     ),
-                  ),
                   Expanded(
                     child: FittedBox(
                       fit: BoxFit.scaleDown,

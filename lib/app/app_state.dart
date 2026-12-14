@@ -1,3 +1,6 @@
+import 'dart:convert';
+
+import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:intl/intl.dart';
 
@@ -48,6 +51,74 @@ class AppState extends ChangeNotifier {
     notifyListeners();
     await store?.saveSettings(settings);
   }
+
+  // ---------- owner and cashier PINs ----------
+
+  /// Who is using the app now. Null while locked.
+  String? userName;
+  bool isOwner = true;
+
+  static String hashPin(String pin) =>
+      sha256.convert(utf8.encode('kafeel-pin:$pin')).toString();
+
+  String? get ownerPinHash => settings['ownerPin'] as String?;
+  bool get pinsOn => ownerPinHash != null;
+  bool get locked => pinsOn && userName == null;
+
+  /// Cashiers as {name, pin (hash)}.
+  List<Map<String, String>> get cashiers => [
+    for (final c in (settings['cashiers'] ?? const []) as List)
+      Map<String, String>.from(c as Map),
+  ];
+
+  /// Unlocks with a PIN. Returns false if no one has that PIN.
+  bool unlock(String pin) {
+    final h = hashPin(pin);
+    if (h == ownerPinHash) {
+      userName = settings['ownerName'] as String? ?? 'Owner';
+      isOwner = true;
+    } else {
+      final c = cashiers.where((c) => c['pin'] == h).firstOrNull;
+      if (c == null) return false;
+      userName = c['name'];
+      isOwner = false;
+    }
+    notifyListeners();
+    return true;
+  }
+
+  void lock() {
+    if (!pinsOn) return;
+    userName = null;
+    isOwner = false;
+    notifyListeners();
+  }
+
+  /// True if a PIN is already used by the owner or another cashier.
+  bool pinTaken(String pin) {
+    final h = hashPin(pin);
+    return h == ownerPinHash || cashiers.any((c) => c['pin'] == h);
+  }
+
+  Future<void> setOwnerPin(String pin, String name) async {
+    userName = name;
+    isOwner = true;
+    await updateSettings({'ownerPin': hashPin(pin), 'ownerName': name});
+  }
+
+  Future<void> addCashier(String name, String pin) => updateSettings({
+    'cashiers': [
+      ...cashiers,
+      {'name': name, 'pin': hashPin(pin)},
+    ],
+  });
+
+  Future<void> removeCashier(String name) => updateSettings({
+    'cashiers': [
+      for (final c in cashiers)
+        if (c['name'] != name) c,
+    ],
+  });
 
   /// Runs a change to the shop and redraws the screens.
   T run<T>(T Function(Shop s) change) {

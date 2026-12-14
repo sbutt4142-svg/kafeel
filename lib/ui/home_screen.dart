@@ -19,42 +19,52 @@ class HomeScreen extends StatelessWidget {
     final t = app.t;
     final r = app.shop.today();
     final low = app.shop.lowStock().length;
+    // Cashiers only sell and use khata; everything else is the owner's.
+    final owner = app.isOwner;
     return Scaffold(
       backgroundColor: kBg,
       appBar: AppBar(
         backgroundColor: kGreen,
         foregroundColor: Colors.white,
         title: Text(app.shopName),
-        bottom: const PreferredSize(
-          preferredSize: Size.fromHeight(16),
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(16),
           child: Text(
-            'KAFEEL build ${String.fromEnvironment('KAFEEL_BUILD', defaultValue: 'dev')}',
-            style: TextStyle(color: Colors.white70, fontSize: 11),
+            '${app.userName == null ? '' : '${app.userName} · '}'
+            'KAFEEL build ${const String.fromEnvironment('KAFEEL_BUILD', defaultValue: 'dev')}',
+            style: const TextStyle(color: Colors.white70, fontSize: 11),
           ),
         ),
         actions: [
-          PopupMenuButton<Widget>(
-            icon: const Icon(Icons.menu),
-            onSelected: (w) => _go(context, w),
-            itemBuilder: (_) => [
-              PopupMenuItem(
-                value: const ProductsScreen(),
-                child: Text(t('products')),
-              ),
-              PopupMenuItem(
-                value: const ExpensesScreen(),
-                child: Text(t('expenses')),
-              ),
-              PopupMenuItem(
-                value: const ReturnsScreen(),
-                child: Text(t('returns')),
-              ),
-              PopupMenuItem(
-                value: const SettingsScreen(),
-                child: Text(t('settings')),
-              ),
-            ],
-          ),
+          if (app.pinsOn)
+            IconButton(
+              tooltip: t('lock'),
+              icon: const Icon(Icons.lock_outline),
+              onPressed: app.lock,
+            ),
+          if (owner)
+            PopupMenuButton<Widget>(
+              icon: const Icon(Icons.menu),
+              onSelected: (w) => _go(context, w),
+              itemBuilder: (_) => [
+                PopupMenuItem(
+                  value: const ProductsScreen(),
+                  child: Text(t('products')),
+                ),
+                PopupMenuItem(
+                  value: const ExpensesScreen(),
+                  child: Text(t('expenses')),
+                ),
+                PopupMenuItem(
+                  value: const ReturnsScreen(),
+                  child: Text(t('returns')),
+                ),
+                PopupMenuItem(
+                  value: const SettingsScreen(),
+                  child: Text(t('settings')),
+                ),
+              ],
+            ),
         ],
       ),
       body: ListView(
@@ -86,20 +96,21 @@ class HomeScreen extends StatelessWidget {
                     ],
                   ),
                 ),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Text(t('profit'), style: const TextStyle(color: kMuted)),
-                    Text(
-                      rs(r.profit),
-                      style: const TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.w700,
-                        color: kGreen,
+                if (owner)
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Text(t('profit'), style: const TextStyle(color: kMuted)),
+                      Text(
+                        rs(r.profit),
+                        style: const TextStyle(
+                          fontSize: 22,
+                          fontWeight: FontWeight.w700,
+                          color: kGreen,
+                        ),
                       ),
-                    ),
-                  ],
-                ),
+                    ],
+                  ),
               ],
             ),
           ),
@@ -118,22 +129,24 @@ class HomeScreen extends StatelessWidget {
                 () => _go(context, const SaleScreen()),
                 filled: true,
               ),
-              BigButton(
-                'delivery',
-                Icons.local_shipping,
-                () => _go(context, const DeliveryScreen()),
-              ),
+              if (owner)
+                BigButton(
+                  'delivery',
+                  Icons.local_shipping,
+                  () => _go(context, const DeliveryScreen()),
+                ),
               BigButton(
                 'khata',
                 Icons.menu_book,
                 () => _go(context, const KhataScreen()),
                 color: kOrange,
               ),
-              BigButton(
-                'today',
-                Icons.bar_chart,
-                () => _go(context, const TodayScreen()),
-              ),
+              if (owner)
+                BigButton(
+                  'today',
+                  Icons.bar_chart,
+                  () => _go(context, const TodayScreen()),
+                ),
             ],
           ),
           const SizedBox(height: 14),
@@ -141,7 +154,7 @@ class HomeScreen extends StatelessWidget {
             spacing: 8,
             runSpacing: 8,
             children: [
-              if (low > 0)
+              if (low > 0 && owner)
                 ActionChip(
                   backgroundColor: const Color(0xFFFFF1E3),
                   label: Text('${t('low_stock')}: $low'),

@@ -265,13 +265,14 @@ class DistributorDetail extends StatelessWidget {
             color: kOrange,
           ),
           const SizedBox(height: 10),
-          BigButton(
-            'pay',
-            Icons.call_made,
-            () => _pay(context, app),
-            filled: true,
-            height: 70,
-          ),
+          if (app.isOwner)
+            BigButton(
+              'pay',
+              Icons.call_made,
+              () => _pay(context, app),
+              filled: true,
+              height: 70,
+            ),
           const SizedBox(height: 10),
           Text(
             t('bills'),

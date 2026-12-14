@@ -31,6 +31,7 @@ class DayReport {
   int returnsValue = 0;
   int returnsCost = 0;
   int discounts = 0;
+  final Map<String, int> salesBy = {};
   int receivedFromCustomers = 0;
   int paidToDistributors = 0;
   int expenses = 0;
@@ -207,6 +208,7 @@ class Shop {
     List<SaleRequestLine> request, {
     String? customerId,
     int discount = 0,
+    String soldBy = '',
   }) {
     final lines = <SaleLine>[];
     for (final r in request) {
@@ -248,6 +250,7 @@ class Shop {
       lines: lines,
       customerId: customerId,
       discount: discount.clamp(0, subtotal),
+      soldBy: soldBy,
     );
     sales[sale.id] = sale;
     onSave('sales', sale.id, sale.toMap());
@@ -423,6 +426,9 @@ class Shop {
       r.billCount++;
       r.sales += s.total;
       r.discounts += s.discount;
+      if (s.soldBy.isNotEmpty) {
+        r.salesBy[s.soldBy] = (r.salesBy[s.soldBy] ?? 0) + s.total;
+      }
       r.cost += s.cost;
       if (s.onCredit) {
         r.creditSales += s.total;

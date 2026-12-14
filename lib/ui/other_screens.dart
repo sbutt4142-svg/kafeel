@@ -6,6 +6,7 @@ import '../app/app_state.dart';
 import '../core/models.dart';
 import '../core/shop.dart';
 import 'product_form.dart';
+import 'staff.dart';
 import 'widgets.dart';
 
 // ---------------- Today / reports ----------------
@@ -127,6 +128,23 @@ class _TodayScreenState extends State<TodayScreen> {
               ),
           ],
           const SizedBox(height: 12),
+          if (r.salesBy.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Text(
+              t('sales_by'),
+              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+            ),
+            for (final e in r.salesBy.entries)
+              ListTile(
+                dense: true,
+                leading: const Icon(Icons.person_outline),
+                title: Text(e.key),
+                trailing: Text(
+                  rs(e.value),
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+              ),
+          ],
           StatTile(t('stock_value'), rs(app.shop.stockValue())),
         ],
       ),
@@ -497,6 +515,8 @@ class SettingsScreen extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          const StaffCard(),
+          const SizedBox(height: 8),
           ListTile(
             title: Text(t('shop_name')),
             subtitle: Text(app.shopName),
