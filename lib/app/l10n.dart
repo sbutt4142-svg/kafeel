@@ -148,6 +148,17 @@ const Map<String, List<String>> _t = {
   'sales_by': ['کس نے بیچا', 'Sales by person'],
   'add_tax': ['ٹیکس شامل کریں', 'Add tax'],
   'add_bill_discount': ['رعایت شامل کریں', 'Add discount'],
+  'expiry_hint': [
+    'ختم ہونے کی تاریخ (اختیاری) مثلاً 03-2027',
+    'Expiry (optional), e.g. 03-2027',
+  ],
+  'expiry_wrong': [
+    'تاریخ سمجھ نہیں آئی۔ ایسے لکھیں: 03-2027',
+    "Couldn't read the expiry. Type it like 03-2027",
+  ],
+  'expiring': ['ختم ہونے والا مال', 'Expiring soon'],
+  'expired': ['ختم شدہ', 'Expired'],
+  'expires_in': ['دن باقی', 'days left'],
   'discount': ['رعایت', 'Discount'],
   'no_discount': ['رعایت نہیں', 'No discount'],
   'scan_barcode': ['بارکوڈ اسکین کریں', 'Scan barcode'],

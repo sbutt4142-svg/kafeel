@@ -551,3 +551,66 @@ class SettingsScreen extends StatelessWidget {
     );
   }
 }
+
+// ---------------- Expiry ----------------
+
+class ExpiryScreen extends StatelessWidget {
+  const ExpiryScreen({super.key});
+  @override
+  Widget build(BuildContext context) {
+    final app = AppScope.of(context);
+    final t = app.t;
+    final today = DateTime.now();
+    final list = app.shop.expiringSoon(days: 30);
+    return Scaffold(
+      backgroundColor: kBg,
+      appBar: AppBar(title: Text(t('expiring'))),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          if (list.isEmpty)
+            Padding(
+              padding: const EdgeInsets.all(24),
+              child: Text(t('nothing'), textAlign: TextAlign.center),
+            ),
+          for (final b in list)
+            Builder(
+              builder: (_) {
+                final p = app.shop.products[b.productId];
+                final days =
+                    DateTime(b.expiry!.year, b.expiry!.month, b.expiry!.day)
+                        .difference(
+                          DateTime(today.year, today.month, today.day),
+                        )
+                        .inDays;
+                final gone = days < 0;
+                return Card(
+                  color: gone ? const Color(0xFFFBE3E0) : Colors.white,
+                  child: ListTile(
+                    title: Text(
+                      p == null ? '-' : app.productName(p),
+                      style: const TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    subtitle: Text(
+                      '${t('stock')} ${qtyText(b.qtyLeft, p?.unit ?? Unit.piece)} · '
+                      '${DateFormat('d MMM yyyy').format(b.expiry!)}',
+                    ),
+                    trailing: Text(
+                      gone ? t('expired') : '$days ${t('expires_in')}',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        color: gone ? const Color(0xFF9A2F1F) : kOrange,
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+        ],
+      ),
+    );
+  }
+}

@@ -21,6 +21,7 @@ class HomeScreen extends StatelessWidget {
     final low = app.shop.lowStock().length;
     // Cashiers only sell and use khata; everything else is the owner's.
     final owner = app.isOwner;
+    final expiring = app.shop.expiringSoon().length;
     return Scaffold(
       backgroundColor: kBg,
       appBar: AppBar(
@@ -154,6 +155,12 @@ class HomeScreen extends StatelessWidget {
             spacing: 8,
             runSpacing: 8,
             children: [
+              if (expiring > 0 && owner)
+                ActionChip(
+                  backgroundColor: const Color(0xFFFBE3E0),
+                  label: Text('${t('expiring')}: $expiring'),
+                  onPressed: () => _go(context, const ExpiryScreen()),
+                ),
               if (low > 0 && owner)
                 ActionChip(
                   backgroundColor: const Color(0xFFFFF1E3),

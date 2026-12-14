@@ -249,4 +249,38 @@ void main() {
     // The next delivery still suggests the list price from the company bill.
     expect(tea.lastCost, 40000);
   });
+
+  test('expiry: parse dates and warn on batches expiring soon', () {
+    expect(parseExpiry('03-2027'), DateTime(2027, 3, 31));
+    expect(parseExpiry('15/01/27'), DateTime(2027, 1, 15));
+    expect(parseExpiry('13-2027'), isNull);
+    expect(parseExpiry('abc'), isNull);
+
+    shop.receiveDelivery(
+      bill([
+        PurchaseLine(
+          productId: 'p1',
+          qty: 5,
+          unitPrice: 40000,
+          expiry: DateTime(2026, 12, 31),
+        ),
+      ]),
+    );
+    shop.receiveDelivery(
+      bill([
+        PurchaseLine(
+          productId: 'p1',
+          qty: 5,
+          unitPrice: 40000,
+          expiry: DateTime(2027, 6, 30),
+        ),
+      ]),
+    );
+    final soon = shop.expiringSoon();
+    expect(soon.length, 1);
+    expect(soon.first.expiry, DateTime(2026, 12, 31));
+
+    shop.sell([SaleRequestLine(tea, 5)]);
+    expect(shop.expiringSoon(), isEmpty);
+  });
 }

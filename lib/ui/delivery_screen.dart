@@ -158,9 +158,16 @@ class _DeliveryScreenState extends State<DeliveryScreen> {
           number: true,
           initial: p.lastCost == 0 ? '' : (p.lastCost / 100).toStringAsFixed(0),
         ),
+        FormFieldSpec('exp', t('expiry_hint')),
       ],
     );
     if (v == null) return;
+    final expText = v['exp']!.trim();
+    final expiry = expText.isEmpty ? null : parseExpiry(expText);
+    if (expText.isNotEmpty && expiry == null && mounted) {
+      toast(context, t('expiry_wrong'));
+      return;
+    }
     final qty = double.tryParse(v['qty']!) ?? 0;
     final free = double.tryParse(v['free']!) ?? 0;
     if (qty + free <= 0) return;
@@ -172,6 +179,7 @@ class _DeliveryScreenState extends State<DeliveryScreen> {
           qty: qty,
           freeQty: free,
           unitPrice: qty == 0 ? 0 : price,
+          expiry: expiry,
         ),
       ),
     );
@@ -440,6 +448,9 @@ class _DeliveryScreenState extends State<DeliveryScreen> {
   Widget _lineTile(AppState app, PurchaseLine l) {
     final p = app.shop.products[l.productId]!;
     final t = app.t;
+    final exp = l.expiry == null
+        ? ''
+        : ' · exp ${l.expiry!.month.toString().padLeft(2, '0')}-${l.expiry!.year}';
     final free = l.freeQty > 0
         ? ' + ${qtyText(l.freeQty, p.unit)} ${t('free')}'
         : '';
@@ -449,7 +460,9 @@ class _DeliveryScreenState extends State<DeliveryScreen> {
           app.productName(p),
           style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
         ),
-        subtitle: Text('${qtyText(l.qty, p.unit)}$free × ${rs(l.unitPrice)}'),
+        subtitle: Text(
+          '${qtyText(l.qty, p.unit)}$free$exp × ${rs(l.unitPrice)}',
+        ),
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
           children: [

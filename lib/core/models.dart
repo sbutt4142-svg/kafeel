@@ -158,6 +158,7 @@ class StockBatch {
   final double qtyIn;
   double qtyLeft;
   final double unitCost; // paisa, free units spread into this
+  final DateTime? expiry;
 
   StockBatch({
     required this.id,
@@ -167,6 +168,7 @@ class StockBatch {
     required this.qtyIn,
     required this.qtyLeft,
     required this.unitCost,
+    this.expiry,
   });
 
   Map<String, Object?> toMap() => {
@@ -177,6 +179,7 @@ class StockBatch {
     'qtyIn': qtyIn,
     'qtyLeft': qtyLeft,
     'unitCost': unitCost,
+    'expiry': expiry?.toIso8601String(),
   };
 
   factory StockBatch.fromMap(Map<String, Object?> m) => StockBatch(
@@ -187,6 +190,7 @@ class StockBatch {
     qtyIn: (m['qtyIn'] as num).toDouble(),
     qtyLeft: (m['qtyLeft'] as num).toDouble(),
     unitCost: (m['unitCost'] as num).toDouble(),
+    expiry: m['expiry'] == null ? null : DateTime.parse(m['expiry'] as String),
   );
 }
 
@@ -195,12 +199,14 @@ class PurchaseLine {
   final double qty; // paid units
   final double freeQty;
   final int unitPrice; // paisa per paid unit
+  final DateTime? expiry;
 
   PurchaseLine({
     required this.productId,
     required this.qty,
     this.freeQty = 0,
     required this.unitPrice,
+    this.expiry,
   });
 
   int get total => (qty * unitPrice).round();
@@ -210,6 +216,7 @@ class PurchaseLine {
     'qty': qty,
     'freeQty': freeQty,
     'unitPrice': unitPrice,
+    'expiry': expiry?.toIso8601String(),
   };
 
   factory PurchaseLine.fromMap(Map<String, Object?> m) => PurchaseLine(
@@ -217,7 +224,32 @@ class PurchaseLine {
     qty: (m['qty'] as num).toDouble(),
     freeQty: ((m['freeQty'] ?? 0) as num).toDouble(),
     unitPrice: m['unitPrice'] as int,
+    expiry: m['expiry'] == null ? null : DateTime.parse(m['expiry'] as String),
   );
+}
+
+/// Reads an expiry typed as MM-YYYY, MM/YY or DD-MM-YYYY. A month alone
+/// means the last day of that month. Returns null if it can't be read.
+DateTime? parseExpiry(String text) {
+  final parts = text
+      .trim()
+      .split(RegExp(r'[-/. ]+'))
+      .where((x) => x.isNotEmpty)
+      .map(int.tryParse)
+      .toList();
+  if (parts.isEmpty || parts.contains(null)) return null;
+  int year(int y) => y < 100 ? 2000 + y : y;
+  if (parts.length == 2) {
+    final m = parts[0]!, y = year(parts[1]!);
+    if (m < 1 || m > 12) return null;
+    return DateTime(y, m + 1, 0); // last day of month
+  }
+  if (parts.length == 3) {
+    final d = parts[0]!, m = parts[1]!, y = year(parts[2]!);
+    if (m < 1 || m > 12 || d < 1 || d > 31) return null;
+    return DateTime(y, m, d);
+  }
+  return null;
 }
 
 /// A tax added to, or a discount taken off, a whole distributor bill.

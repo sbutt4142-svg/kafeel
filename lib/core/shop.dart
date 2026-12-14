@@ -136,6 +136,19 @@ class Shop {
     return onHand - (p?.oversold ?? 0);
   }
 
+  /// Stock on the shelf that expires within [days] days (or already has),
+  /// soonest first.
+  List<StockBatch> expiringSoon({int days = 30}) {
+    final limit = clock().add(Duration(days: days));
+    return batches.values
+        .where(
+          (b) =>
+              b.expiry != null && b.qtyLeft > 1e-9 && !b.expiry!.isAfter(limit),
+        )
+        .toList()
+      ..sort((a, b) => a.expiry!.compareTo(b.expiry!));
+  }
+
   /// Stock value at purchase cost (FIFO batches still on the shelf).
   int stockValue() =>
       batches.values.fold(0.0, (a, b) => a + b.qtyLeft * b.unitCost).round();
@@ -185,6 +198,7 @@ class Shop {
             qtyIn: units,
             qtyLeft: units,
             unitCost: unitCost,
+            expiry: line.expiry,
           ),
         );
       }
