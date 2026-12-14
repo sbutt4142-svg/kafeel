@@ -25,6 +25,13 @@ class HomeScreen extends StatelessWidget {
         backgroundColor: kGreen,
         foregroundColor: Colors.white,
         title: Text(app.shopName),
+        bottom: const PreferredSize(
+          preferredSize: Size.fromHeight(16),
+          child: Text(
+            'KAFEEL build ${String.fromEnvironment('KAFEEL_BUILD', defaultValue: 'dev')}',
+            style: TextStyle(color: Colors.white70, fontSize: 11),
+          ),
+        ),
         actions: [
           PopupMenuButton<Widget>(
             icon: const Icon(Icons.menu),

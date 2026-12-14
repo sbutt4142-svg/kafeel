@@ -514,6 +514,12 @@ class SettingsScreen extends StatelessWidget {
               }
             },
           ),
+          const ListTile(
+            title: Text('Version'),
+            subtitle: Text(
+              'KAFEEL build ${String.fromEnvironment('KAFEEL_BUILD', defaultValue: 'dev')}',
+            ),
+          ),
           SwitchListTile(
             title: Text(t('language')),
             subtitle: Text(app.urdu ? 'اردو' : 'English'),

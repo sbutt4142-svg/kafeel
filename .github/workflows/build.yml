@@ -31,7 +31,7 @@ jobs:
         run: |
           echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/kafeel.jks"
           echo "KAFEEL_KEYSTORE_PATH=$RUNNER_TEMP/kafeel.jks" >> "$GITHUB_ENV"
-      - run: flutter build apk --release --build-number=${{ github.run_number }}
+      - run: flutter build apk --release --build-number=${{ github.run_number }} --dart-define=KAFEEL_BUILD=${{ github.run_number }}
         env:
           KAFEEL_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           KAFEEL_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
