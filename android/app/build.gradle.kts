@@ -1,7 +1,14 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
+}
+
+val signingFile = file("signing/signing.properties")
+val signingProps = Properties().apply {
+    if (signingFile.exists()) signingFile.inputStream().use { stream -> load(stream) }
 }
 
 android {
@@ -32,9 +39,6 @@ android {
     // One permanent test-signing key, kept in this private repo (SALMAN's choice,
     // 2026-12-14), so every build installs over the last one. Use a new upload key
     // for the Play Store.
-    val signingProps = java.util.Properties()
-    val signingFile = file("signing/signing.properties")
-    if (signingFile.exists()) signingFile.inputStream().use { signingProps.load(it) }
     signingConfigs {
         if (signingFile.exists()) {
             create("kafeel") {
