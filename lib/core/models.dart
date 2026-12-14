@@ -256,10 +256,32 @@ DateTime? parseExpiry(String text) {
 class BillAdjustment {
   final String label; // e.g. "WHT", "Discount"
   final int amount; // paisa: positive for tax, negative for discount
-  const BillAdjustment(this.label, this.amount);
-  Map<String, Object?> toMap() => {'label': label, 'amount': amount};
-  factory BillAdjustment.fromMap(Map<String, Object?> m) =>
-      BillAdjustment(m['label'] as String, m['amount'] as int);
+  /// Percent of the product total, or 0 for a fixed Rs amount. Percent rows
+  /// are offered again on the next delivery from the same distributor.
+  final double percent;
+  const BillAdjustment(this.label, this.amount, {this.percent = 0});
+
+  bool get isTax => amount >= 0;
+
+  /// The same row worked out again for a new product total.
+  BillAdjustment forTotal(int linesTotal) => percent == 0
+      ? this
+      : BillAdjustment(
+          label,
+          (isTax ? 1 : -1) * (linesTotal * percent / 100).round(),
+          percent: percent,
+        );
+
+  Map<String, Object?> toMap() => {
+    'label': label,
+    'amount': amount,
+    'percent': percent,
+  };
+  factory BillAdjustment.fromMap(Map<String, Object?> m) => BillAdjustment(
+    m['label'] as String,
+    m['amount'] as int,
+    percent: ((m['percent'] ?? 0) as num).toDouble(),
+  );
 }
 
 class PurchaseBill {
@@ -529,5 +551,93 @@ class ReturnRecord {
     qty: (m['qty'] as num).toDouble(),
     value: m['value'] as int,
     cost: m['cost'] as int,
+  );
+}
+
+/// A contract with a company: shelf rent, a monthly target bonus, or another
+/// fixed monthly payment the company owes the shop.
+class Deal {
+  static const kinds = ['shelf_rent', 'target', 'other'];
+
+  final String id;
+  String distributorId;
+  String kind;
+  String note;
+  int amount; // paisa per month (for a target: bonus per month achieved)
+  int target; // paisa of purchases per month needed (target deals only)
+  DateTime start; // first month counted
+  DateTime? end; // last month counted, null = ongoing
+  String photo; // base64 JPEG of the contract, may be empty
+
+  Deal({
+    required this.id,
+    required this.distributorId,
+    required this.kind,
+    this.note = '',
+    required this.amount,
+    this.target = 0,
+    required this.start,
+    this.end,
+    this.photo = '',
+  });
+
+  bool get isTarget => kind == 'target';
+
+  Map<String, Object?> toMap() => {
+    'id': id,
+    'distributorId': distributorId,
+    'kind': kind,
+    'note': note,
+    'amount': amount,
+    'target': target,
+    'start': start.toIso8601String(),
+    'end': end?.toIso8601String(),
+    'photo': photo,
+  };
+
+  factory Deal.fromMap(Map<String, Object?> m) => Deal(
+    id: m['id'] as String,
+    distributorId: m['distributorId'] as String,
+    kind: m['kind'] as String,
+    note: (m['note'] ?? '') as String,
+    amount: m['amount'] as int,
+    target: (m['target'] ?? 0) as int,
+    start: DateTime.parse(m['start'] as String),
+    end: m['end'] == null ? null : DateTime.parse(m['end'] as String),
+    photo: (m['photo'] ?? '') as String,
+  );
+}
+
+/// Money received from a company against a deal: as cash, or taken off
+/// what the shop owes that distributor ("bill").
+class DealReceipt {
+  final String id;
+  final String dealId;
+  final DateTime date;
+  final int amount;
+  final String how; // cash | bill
+
+  DealReceipt({
+    required this.id,
+    required this.dealId,
+    required this.date,
+    required this.amount,
+    this.how = 'cash',
+  });
+
+  Map<String, Object?> toMap() => {
+    'id': id,
+    'dealId': dealId,
+    'date': date.toIso8601String(),
+    'amount': amount,
+    'how': how,
+  };
+
+  factory DealReceipt.fromMap(Map<String, Object?> m) => DealReceipt(
+    id: m['id'] as String,
+    dealId: m['dealId'] as String,
+    date: DateTime.parse(m['date'] as String),
+    amount: m['amount'] as int,
+    how: (m['how'] ?? 'cash') as String,
   );
 }

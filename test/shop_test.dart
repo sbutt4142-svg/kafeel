@@ -283,4 +283,100 @@ void main() {
     shop.sell([SaleRequestLine(tea, 5)]);
     expect(shop.expiringSoon(), isEmpty);
   });
+
+  test('percent tax and discount rows carry to the next delivery', () {
+    shop.receiveDelivery(
+      bill([
+        PurchaseLine(productId: 'p1', qty: 10, unitPrice: 40000),
+      ], date: DateTime(2026, 12, 1)),
+    );
+    expect(shop.usualAdjustments('d1'), isEmpty);
+    shop.receiveDelivery(
+      PurchaseBill(
+        id: newId(),
+        distributorId: 'd1',
+        date: DateTime(2026, 12, 5),
+        lines: [PurchaseLine(productId: 'p1', qty: 10, unitPrice: 40000)],
+        adjustments: const [
+          BillAdjustment('WHT 0.5%', 2000, percent: 0.5),
+          BillAdjustment('Damage claim', -5000),
+        ],
+      ),
+    );
+    final usual = shop.usualAdjustments('d1');
+    expect(usual.length, 1);
+    expect(usual.first.label, 'WHT 0.5%');
+    expect(usual.first.forTotal(1000000).amount, 5000);
+    expect(
+      const BillAdjustment('Disc 2%', -1, percent: 2).forTotal(100000).amount,
+      -2000,
+    );
+  });
+
+  test('company deals: shelf rent and target bonus, received vs pending', () {
+    now = DateTime(2027, 3, 10);
+    final rent = Deal(
+      id: 'r1',
+      distributorId: 'd1',
+      kind: 'shelf_rent',
+      amount: 300000,
+      start: DateTime(2027, 1),
+    );
+    shop.saveDeal(rent);
+    expect(shop.dealMonths(rent).length, 3); // Jan, Feb, Mar
+    expect(shop.dealEarned(rent), 900000);
+
+    shop.addDealReceipt(
+      DealReceipt(
+        id: 'x1',
+        dealId: 'r1',
+        date: DateTime(2027, 2, 2),
+        amount: 300000,
+      ),
+    );
+    shop.addDealReceipt(
+      DealReceipt(
+        id: 'x2',
+        dealId: 'r1',
+        date: DateTime(2027, 3, 2),
+        amount: 300000,
+        how: 'bill',
+      ),
+    );
+    expect(shop.dealPending(rent), 300000);
+    expect(shop.companiesOwe(), 300000);
+
+    // Target: Rs 5,000 bonus when purchases in a month reach Rs 10,000.
+    final tgt = Deal(
+      id: 't1',
+      distributorId: 'd1',
+      kind: 'target',
+      amount: 500000,
+      target: 1000000,
+      start: DateTime(2027, 2),
+    );
+    shop.saveDeal(tgt);
+    shop.receiveDelivery(
+      bill([
+        PurchaseLine(productId: 'p1', qty: 30, unitPrice: 40000),
+      ], date: DateTime(2027, 2, 15)),
+    );
+    shop.receiveDelivery(
+      bill([
+        PurchaseLine(productId: 'p1', qty: 5, unitPrice: 40000),
+      ], date: DateTime(2027, 3, 3)),
+    );
+    final months = shop.dealMonths(tgt);
+    expect(months.first.purchases, 200000); // March, not met yet
+    expect(months.first.earned, 0);
+    expect(months.last.earned, 500000); // February met
+    expect(shop.dealPending(tgt), 500000);
+
+    // Bill-adjusted receipt lowers what the shop owes the distributor.
+    expect(shop.distributorBalance('d1'), 1400000 - 300000);
+    // Cash receipt counts as income and cash in drawer.
+    final r = shop.report(DateTime(2027, 2), DateTime(2027, 3));
+    expect(r.dealIncome, 300000);
+    expect(r.dealCash, 300000);
+  });
 }

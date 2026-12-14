@@ -14,6 +14,8 @@ const _stores = [
   'payments',
   'expenses',
   'returns',
+  'deals',
+  'dealReceipts',
   'settings',
 ];
 
@@ -65,6 +67,14 @@ class ShopStore {
     for (final m in await all('returns')) {
       final x = ReturnRecord.fromMap(m);
       shop.returns[x.id] = x;
+    }
+    for (final m in await all('deals')) {
+      final x = Deal.fromMap(m);
+      shop.deals[x.id] = x;
+    }
+    for (final m in await all('dealReceipts')) {
+      final x = DealReceipt.fromMap(m);
+      shop.dealReceipts[x.id] = x;
     }
     final settings = await stringMapStoreFactory
         .store('settings')

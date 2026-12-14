@@ -8,6 +8,7 @@ import '../app/app_state.dart';
 import '../app/l10n.dart';
 import '../core/models.dart';
 import 'customer_form.dart';
+import 'deals_screen.dart';
 import 'delivery_screen.dart';
 import 'widgets.dart';
 
@@ -273,6 +274,19 @@ class DistributorDetail extends StatelessWidget {
               filled: true,
               height: 70,
             ),
+          if (app.isOwner) ...[
+            const SizedBox(height: 10),
+            BigButton(
+              'deals',
+              Icons.handshake_outlined,
+              () => Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => DealsScreen(distributorId: id),
+                ),
+              ),
+              height: 60,
+            ),
+          ],
           const SizedBox(height: 10),
           Text(
             t('bills'),

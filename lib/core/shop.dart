@@ -23,8 +23,18 @@ class DistributorBillStatus {
   bool get isPart => paid > 0 && due > 0;
 }
 
+/// One month of a deal: what the company owes for it.
+class DealMonth {
+  final DateTime month;
+  final int earned;
+  final int purchases; // target deals: purchases from the company that month
+  DealMonth(this.month, this.earned, this.purchases);
+}
+
 class DayReport {
   int sales = 0;
+  int dealIncome = 0;
+  int dealCash = 0;
   int cashSales = 0;
   int creditSales = 0;
   int cost = 0;
@@ -39,10 +49,12 @@ class DayReport {
   int billCount = 0;
 
   int get netSales => sales - returnsValue;
-  int get profit => sales - cost - (returnsValue - returnsCost) - expenses;
+  int get profit =>
+      sales - cost - (returnsValue - returnsCost) - expenses + dealIncome;
   int get cashInDrawer =>
       cashSales +
-      receivedFromCustomers -
+      receivedFromCustomers +
+      dealCash -
       paidToDistributors -
       expenses -
       cashRefunds;
@@ -60,6 +72,8 @@ class Shop {
   final Map<String, Payment> payments = {};
   final Map<String, Expense> expenses = {};
   final Map<String, ReturnRecord> returns = {};
+  final Map<String, Deal> deals = {};
+  final Map<String, DealReceipt> dealReceipts = {};
 
   SaveFn onSave;
   DateTime Function() clock;
@@ -393,6 +407,11 @@ class Shop {
         bal -= r.value;
       }
     }
+    for (final x in dealReceipts.values) {
+      if (x.how == 'bill' && deals[x.dealId]?.distributorId == distributorId) {
+        bal -= x.amount;
+      }
+    }
     return bal;
   }
 
@@ -430,6 +449,90 @@ class Shop {
     onSave('payments', p.id, p.toMap());
   }
 
+  /// The percent tax and discount rows from the last bill of a distributor,
+  /// so the next delivery starts with them (e.g. WHT 0.5%).
+  List<BillAdjustment> usualAdjustments(String distributorId) {
+    PurchaseBill? last;
+    for (final b in purchases.values) {
+      if (b.distributorId != distributorId) continue;
+      if (last == null || b.date.isAfter(last.date)) last = b;
+    }
+    return [
+      for (final a in last?.adjustments ?? const <BillAdjustment>[])
+        if (a.percent > 0) a,
+    ];
+  }
+
+  // ---------- company deals ----------
+
+  void saveDeal(Deal d) {
+    deals[d.id] = d;
+    onSave('deals', d.id, d.toMap());
+  }
+
+  void deleteDeal(String id) {
+    deals.remove(id);
+    onSave('deals', id, null);
+    for (final x in dealReceipts.values.where((x) => x.dealId == id).toList()) {
+      dealReceipts.remove(x.id);
+      onSave('dealReceipts', x.id, null);
+    }
+  }
+
+  void addDealReceipt(DealReceipt r) {
+    dealReceipts[r.id] = r;
+    onSave('dealReceipts', r.id, r.toMap());
+  }
+
+  /// Total of purchase bills from a distributor in one calendar month.
+  int monthPurchases(String distributorId, DateTime month) {
+    final from = DateTime(month.year, month.month);
+    final to = DateTime(month.year, month.month + 1);
+    return purchases.values
+        .where(
+          (b) =>
+              b.distributorId == distributorId &&
+              !b.date.isBefore(from) &&
+              b.date.isBefore(to),
+        )
+        .fold(0, (a, b) => a + b.total);
+  }
+
+  /// Every month of a deal up to this month, newest first. Fixed deals earn
+  /// their amount each month; a target deal earns only when that month's
+  /// purchases reach the target.
+  List<DealMonth> dealMonths(Deal d) {
+    final n = clock();
+    var last = DateTime(n.year, n.month);
+    final end = d.end;
+    if (end != null && DateTime(end.year, end.month).isBefore(last)) {
+      last = DateTime(end.year, end.month);
+    }
+    final out = <DealMonth>[];
+    var m = DateTime(d.start.year, d.start.month);
+    while (!m.isAfter(last)) {
+      final bought = monthPurchases(d.distributorId, m);
+      final earned = !d.isTarget || bought >= d.target ? d.amount : 0;
+      out.add(DealMonth(m, earned, bought));
+      m = DateTime(m.year, m.month + 1);
+    }
+    return out.reversed.toList();
+  }
+
+  int dealEarned(Deal d) => dealMonths(d).fold(0, (a, m) => a + m.earned);
+
+  int dealReceived(Deal d) => dealReceipts.values
+      .where((x) => x.dealId == d.id)
+      .fold(0, (a, x) => a + x.amount);
+
+  int dealPending(Deal d) => dealEarned(d) - dealReceived(d);
+
+  /// What companies still owe the shop across all deals.
+  int companiesOwe() => deals.values.fold(0, (a, d) {
+    final p = dealPending(d);
+    return p > 0 ? a + p : a;
+  });
+
   // ---------- reports ----------
 
   DayReport report(DateTime from, DateTime to) {
@@ -463,6 +566,11 @@ class Shop {
     }
     for (final e in expenses.values) {
       if (inRange(e.date)) r.expenses += e.amount;
+    }
+    for (final x in dealReceipts.values) {
+      if (!inRange(x.date)) continue;
+      r.dealIncome += x.amount;
+      if (x.how == 'cash') r.dealCash += x.amount;
     }
     for (final x in returns.values) {
       if (x.party != Party.customer || !inRange(x.date)) continue;

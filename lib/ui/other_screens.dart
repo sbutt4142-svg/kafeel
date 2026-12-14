@@ -71,6 +71,8 @@ class _TodayScreenState extends State<TodayScreen> {
               StatTile(t('received'), rs(r.receivedFromCustomers)),
               StatTile(t('paid_dist'), rs(r.paidToDistributors)),
               StatTile(t('expenses'), rs(r.expenses)),
+              if (r.dealIncome > 0)
+                StatTile(t('deal_income'), rs(r.dealIncome), color: kGreen),
             ],
           ),
           const SizedBox(height: 12),

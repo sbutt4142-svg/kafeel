@@ -19,7 +19,12 @@ class _DeliveryScreenState extends State<DeliveryScreen> {
   final List<BillAdjustment> adjustments = [];
 
   int get linesTotal => lines.fold(0, (a, l) => a + l.total);
-  int get total => linesTotal + adjustments.fold(0, (a, x) => a + x.amount);
+
+  /// Percent rows follow the product total as lines are added.
+  List<BillAdjustment> get liveAdjustments => [
+    for (final a in adjustments) a.forTotal(linesTotal),
+  ];
+  int get total => linesTotal + liveAdjustments.fold(0, (a, x) => a + x.amount);
 
   /// Adds a tax (added to the bill) or a discount (taken off), in Rs or %.
   Future<void> _addAdjustment({required bool tax}) async {
@@ -95,6 +100,7 @@ class _DeliveryScreenState extends State<DeliveryScreen> {
         BillAdjustment(
           percent ? '$name ${value.text.trim()}%' : name,
           tax ? amount : -amount,
+          percent: percent ? n : 0,
         ),
       ),
     );
@@ -133,7 +139,13 @@ class _DeliveryScreenState extends State<DeliveryScreen> {
         ],
       ),
     );
-    if (picked != null) setState(() => dist = picked);
+    if (picked == null) return;
+    setState(() {
+      dist = picked;
+      adjustments
+        ..clear()
+        ..addAll(app.shop.usualAdjustments(picked.id));
+    });
   }
 
   Future<void> _code(String code) async {
@@ -148,7 +160,7 @@ class _DeliveryScreenState extends State<DeliveryScreen> {
     final t = app.t;
     final v = await askForm(
       context,
-      title: app.productName(p),
+      title: '${app.productName(p)}\n${t('sale_price')}: ${rs(p.salePrice)}',
       fields: [
         FormFieldSpec('qty', t('qty'), number: true),
         FormFieldSpec('free', t('free_qty'), number: true),
@@ -206,7 +218,7 @@ class _DeliveryScreenState extends State<DeliveryScreen> {
       billNo: billNo.text.trim(),
       date: DateTime.now(),
       lines: List.of(lines),
-      adjustments: List.of(adjustments),
+      adjustments: liveAdjustments,
       paidNow: paid,
     );
     final changed = app.run((s) => s.receiveDelivery(bill));
@@ -322,7 +334,7 @@ class _DeliveryScreenState extends State<DeliveryScreen> {
             for (final l in lines) _lineTile(app, l),
             if (lines.isNotEmpty) ...[
               const SizedBox(height: 4),
-              for (final a in adjustments)
+              for (final (i, a) in liveAdjustments.indexed)
                 Card(
                   color: a.amount < 0
                       ? const Color(0xFFE6F1EC)
@@ -344,7 +356,7 @@ class _DeliveryScreenState extends State<DeliveryScreen> {
                         IconButton(
                           icon: const Icon(Icons.close),
                           onPressed: () =>
-                              setState(() => adjustments.remove(a)),
+                              setState(() => adjustments.removeAt(i)),
                         ),
                       ],
                     ),

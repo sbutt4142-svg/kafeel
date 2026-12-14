@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../app/app_state.dart';
 import 'delivery_screen.dart';
+import 'deals_screen.dart';
 import 'khata_screen.dart';
 import 'other_screens.dart';
 import 'sale_screen.dart';
@@ -22,6 +23,7 @@ class HomeScreen extends StatelessWidget {
     // Cashiers only sell and use khata; everything else is the owner's.
     final owner = app.isOwner;
     final expiring = app.shop.expiringSoon().length;
+    final companiesOwe = owner ? app.shop.companiesOwe() : 0;
     return Scaffold(
       backgroundColor: kBg,
       appBar: AppBar(
@@ -55,6 +57,10 @@ class HomeScreen extends StatelessWidget {
                 PopupMenuItem(
                   value: const ExpensesScreen(),
                   child: Text(t('expenses')),
+                ),
+                PopupMenuItem(
+                  value: const DealsScreen(),
+                  child: Text(t('deals')),
                 ),
                 PopupMenuItem(
                   value: const ReturnsScreen(),
@@ -160,6 +166,12 @@ class HomeScreen extends StatelessWidget {
                   backgroundColor: const Color(0xFFFBE3E0),
                   label: Text('${t('expiring')}: $expiring'),
                   onPressed: () => _go(context, const ExpiryScreen()),
+                ),
+              if (companiesOwe > 0)
+                ActionChip(
+                  backgroundColor: const Color(0xFFE3EEFB),
+                  label: Text('${t('companies_owe')}: ${rs(companiesOwe)}'),
+                  onPressed: () => _go(context, const DealsScreen()),
                 ),
               if (low > 0 && owner)
                 ActionChip(
