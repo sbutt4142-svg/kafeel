@@ -509,8 +509,9 @@ class SettingsScreen extends StatelessWidget {
                   FormFieldSpec('n', t('shop_name'), initial: app.shopName),
                 ],
               );
-              if (v != null && v['n']!.trim().isNotEmpty)
+              if (v != null && v['n']!.trim().isNotEmpty) {
                 app.updateSettings({'shopName': v['n']!.trim()});
+              }
             },
           ),
           SwitchListTile(

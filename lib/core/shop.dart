@@ -360,12 +360,14 @@ class Shop {
       if (b.distributorId == distributorId) bal += b.total - b.paidNow;
     }
     for (final p in payments.values) {
-      if (p.party == Party.distributor && p.partyId == distributorId)
+      if (p.party == Party.distributor && p.partyId == distributorId) {
         bal -= p.amount;
+      }
     }
     for (final r in returns.values) {
-      if (r.party == Party.distributor && r.partyId == distributorId)
+      if (r.party == Party.distributor && r.partyId == distributorId) {
         bal -= r.value;
+      }
     }
     return bal;
   }

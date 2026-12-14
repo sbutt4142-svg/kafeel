@@ -280,8 +280,9 @@ class DistributorDetail extends StatelessWidget {
           final sum = unpaid
               .where((b) => ticked.contains(b.bill.id))
               .fold(0, (a, b) => a + b.due);
-          if (ctrl.text.isEmpty || ctrl.text == '0')
+          if (ctrl.text.isEmpty || ctrl.text == '0') {
             ctrl.text = (sum / 100).toStringAsFixed(0);
+          }
           return AlertDialog(
             title: Text(t('pay')),
             content: SizedBox(
