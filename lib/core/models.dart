@@ -40,6 +40,9 @@ class Customer {
   final String id;
   String name;
   String phone;
+  String address;
+  String cnic; // 13 digits, stored as 12345-1234567-1
+  String cnicPhoto; // JPEG, base64
   int opening; // paisa the customer already owed
   int? creditLimit;
 
@@ -47,6 +50,9 @@ class Customer {
     required this.id,
     required this.name,
     this.phone = '',
+    this.address = '',
+    this.cnic = '',
+    this.cnicPhoto = '',
     this.opening = 0,
     this.creditLimit,
   });
@@ -55,6 +61,9 @@ class Customer {
     'id': id,
     'name': name,
     'phone': phone,
+    'address': address,
+    'cnic': cnic,
+    'cnicPhoto': cnicPhoto,
     'opening': opening,
     'creditLimit': creditLimit,
   };
@@ -63,9 +72,19 @@ class Customer {
     id: m['id'] as String,
     name: m['name'] as String,
     phone: (m['phone'] ?? '') as String,
+    address: (m['address'] ?? '') as String,
+    cnic: (m['cnic'] ?? '') as String,
+    cnicPhoto: (m['cnicPhoto'] ?? '') as String,
     opening: (m['opening'] ?? 0) as int,
     creditLimit: m['creditLimit'] as int?,
   );
+}
+
+/// Formats 13 digits as 12345-1234567-1, or returns null if not 13 digits.
+String? formatCnic(String input) {
+  final d = input.replaceAll(RegExp(r'[^0-9]'), '');
+  if (d.length != 13) return null;
+  return '${d.substring(0, 5)}-${d.substring(5, 12)}-${d.substring(12)}';
 }
 
 enum Unit { piece, kg, litre, pack }

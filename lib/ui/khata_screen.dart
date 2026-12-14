@@ -1,11 +1,14 @@
+import 'dart:convert';
+
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../app/app_state.dart';
+import '../app/l10n.dart';
 import '../core/models.dart';
+import 'customer_form.dart';
 import 'delivery_screen.dart';
-import 'sale_screen.dart';
 import 'widgets.dart';
 
 final _date = DateFormat('d MMM');
@@ -129,6 +132,8 @@ class CustomerDetail extends StatelessWidget {
         children: [
           StatTile(t('balance'), rs(bal), color: kOrange),
           const SizedBox(height: 10),
+          _details(context, t, c),
+          const SizedBox(height: 10),
           Row(
             children: [
               Expanded(
@@ -161,6 +166,41 @@ class CustomerDetail extends StatelessWidget {
       ),
     );
   }
+
+  Widget _details(BuildContext context, L10n t, Customer c) => Card(
+    child: Padding(
+      padding: const EdgeInsets.all(12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (c.phone.isNotEmpty) Text('${t('phone')}: ${c.phone}'),
+          if (c.address.isNotEmpty) Text('${t('address')}: ${c.address}'),
+          if (c.cnic.isNotEmpty) Text('${t('cnic')}: ${c.cnic}'),
+          if (c.cnicPhoto.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            GestureDetector(
+              onTap: () => showDialog<void>(
+                context: context,
+                builder: (_) => Dialog(
+                  child: InteractiveViewer(
+                    child: Image.memory(base64Decode(c.cnicPhoto)),
+                  ),
+                ),
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(10),
+                child: Image.memory(
+                  base64Decode(c.cnicPhoto),
+                  height: 120,
+                  fit: BoxFit.cover,
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    ),
+  );
 
   Widget _row(String date, String what, int amount) => Card(
     child: ListTile(

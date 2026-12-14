@@ -4,6 +4,7 @@ import 'package:share_plus/share_plus.dart';
 import '../app/app_state.dart';
 import '../core/models.dart';
 import '../core/shop.dart';
+import 'customer_form.dart';
 import 'product_form.dart';
 import 'widgets.dart';
 
@@ -649,27 +650,4 @@ class _CustomerPickerState extends State<_CustomerPicker> {
       ],
     );
   }
-}
-
-Future<Customer?> addCustomer(BuildContext context, {String name = ''}) async {
-  final app = AppScope.of(context);
-  final t = app.t;
-  final v = await askForm(
-    context,
-    title: t('add_customer'),
-    fields: [
-      FormFieldSpec('name', t('name'), initial: name),
-      FormFieldSpec('phone', t('phone'), number: true),
-      FormFieldSpec('opening', t('opening'), number: true),
-    ],
-  );
-  if (v == null || v['name']!.trim().isEmpty) return null;
-  final c = Customer(
-    id: newId(),
-    name: v['name']!.trim(),
-    phone: v['phone']!.trim(),
-    opening: toPaisa(v['opening']!),
-  );
-  app.run((s) => s.saveCustomer(c));
-  return c;
 }
