@@ -220,12 +220,23 @@ class PurchaseLine {
   );
 }
 
+/// A tax added to, or a discount taken off, a whole distributor bill.
+class BillAdjustment {
+  final String label; // e.g. "WHT", "Discount"
+  final int amount; // paisa: positive for tax, negative for discount
+  const BillAdjustment(this.label, this.amount);
+  Map<String, Object?> toMap() => {'label': label, 'amount': amount};
+  factory BillAdjustment.fromMap(Map<String, Object?> m) =>
+      BillAdjustment(m['label'] as String, m['amount'] as int);
+}
+
 class PurchaseBill {
   final String id;
   final String distributorId;
   final String billNo;
   final DateTime date;
   final List<PurchaseLine> lines;
+  final List<BillAdjustment> adjustments;
   final int paidNow;
 
   PurchaseBill({
@@ -234,10 +245,16 @@ class PurchaseBill {
     this.billNo = '',
     required this.date,
     required this.lines,
+    this.adjustments = const [],
     this.paidNow = 0,
   });
 
-  int get total => lines.fold(0, (a, l) => a + l.total);
+  int get linesTotal => lines.fold(0, (a, l) => a + l.total);
+  int get total => linesTotal + adjustments.fold(0, (a, x) => a + x.amount);
+
+  /// How much each line's cost moves once tax and discount are spread over
+  /// the bill in proportion to line value.
+  double get costFactor => linesTotal == 0 ? 1 : total / linesTotal;
 
   Map<String, Object?> toMap() => {
     'id': id,
@@ -245,6 +262,7 @@ class PurchaseBill {
     'billNo': billNo,
     'date': date.toIso8601String(),
     'lines': lines.map((l) => l.toMap()).toList(),
+    'adjustments': adjustments.map((a) => a.toMap()).toList(),
     'paidNow': paidNow,
   };
 
@@ -255,6 +273,9 @@ class PurchaseBill {
     date: DateTime.parse(m['date'] as String),
     lines: (m['lines'] as List)
         .map((e) => PurchaseLine.fromMap((e as Map).cast<String, Object?>()))
+        .toList(),
+    adjustments: ((m['adjustments'] ?? const []) as List)
+        .map((e) => BillAdjustment.fromMap((e as Map).cast<String, Object?>()))
         .toList(),
     paidNow: (m['paidNow'] ?? 0) as int,
   );

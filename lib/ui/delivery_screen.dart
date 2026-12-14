@@ -16,7 +16,89 @@ class _DeliveryScreenState extends State<DeliveryScreen> {
   final billNo = TextEditingController();
   final List<PurchaseLine> lines = [];
 
-  int get total => lines.fold(0, (a, l) => a + l.total);
+  final List<BillAdjustment> adjustments = [];
+
+  int get linesTotal => lines.fold(0, (a, l) => a + l.total);
+  int get total => linesTotal + adjustments.fold(0, (a, x) => a + x.amount);
+
+  /// Adds a tax (added to the bill) or a discount (taken off), in Rs or %.
+  Future<void> _addAdjustment({required bool tax}) async {
+    final t = AppScope.of(context).t;
+    final label = TextEditingController(text: tax ? 'WHT' : t('discount'));
+    final value = TextEditingController();
+    var percent = tax;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => StatefulBuilder(
+        builder: (c, set) => AlertDialog(
+          title: Text(tax ? t('add_tax') : t('add_bill_discount')),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: label,
+                decoration: InputDecoration(
+                  labelText: t('name'),
+                  border: const OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 12),
+              SegmentedButton<bool>(
+                segments: const [
+                  ButtonSegment(value: false, label: Text('Rs')),
+                  ButtonSegment(value: true, label: Text('%')),
+                ],
+                selected: {percent},
+                onSelectionChanged: (s) => set(() => percent = s.first),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: value,
+                autofocus: true,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                style: const TextStyle(fontSize: 24),
+                textAlign: TextAlign.center,
+                decoration: InputDecoration(
+                  suffixText: percent ? '%' : 'Rs',
+                  border: const OutlineInputBorder(),
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(c, false),
+              child: Text(t('cancel')),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(c, true),
+              child: const Icon(Icons.check),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (ok != true) return;
+    final n = double.tryParse(value.text.trim()) ?? 0;
+    if (n <= 0) return;
+    // Percent is of the product total, as on company bills.
+    final amount = percent
+        ? (linesTotal * n / 100).round()
+        : toPaisa(value.text);
+    final name = label.text.trim().isEmpty
+        ? (tax ? 'Tax' : t('discount'))
+        : label.text.trim();
+    setState(
+      () => adjustments.add(
+        BillAdjustment(
+          percent ? '$name ${value.text.trim()}%' : name,
+          tax ? amount : -amount,
+        ),
+      ),
+    );
+  }
 
   Future<void> _pickDistributor() async {
     final app = AppScope.of(context);
@@ -116,6 +198,7 @@ class _DeliveryScreenState extends State<DeliveryScreen> {
       billNo: billNo.text.trim(),
       date: DateTime.now(),
       lines: List.of(lines),
+      adjustments: List.of(adjustments),
       paidNow: paid,
     );
     final changed = app.run((s) => s.receiveDelivery(bill));
@@ -229,6 +312,62 @@ class _DeliveryScreenState extends State<DeliveryScreen> {
             ScanBox(onCode: _code, onPick: _addLine),
             const SizedBox(height: 8),
             for (final l in lines) _lineTile(app, l),
+            if (lines.isNotEmpty) ...[
+              const SizedBox(height: 4),
+              for (final a in adjustments)
+                Card(
+                  color: a.amount < 0
+                      ? const Color(0xFFE6F1EC)
+                      : const Color(0xFFFFF1E3),
+                  child: ListTile(
+                    title: Text(a.label),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          a.amount < 0
+                              ? '- ${rs(-a.amount)}'
+                              : '+ ${rs(a.amount)}',
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.close),
+                          onPressed: () =>
+                              setState(() => adjustments.remove(a)),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size.fromHeight(48),
+                      ),
+                      icon: const Icon(Icons.remove_circle_outline),
+                      label: Text(t('add_bill_discount')),
+                      onPressed: () => _addAdjustment(tax: false),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size.fromHeight(48),
+                      ),
+                      icon: const Icon(Icons.add_circle_outline),
+                      label: Text(t('add_tax')),
+                      onPressed: () => _addAdjustment(tax: true),
+                    ),
+                  ),
+                ],
+              ),
+            ],
           ],
         ],
       ),

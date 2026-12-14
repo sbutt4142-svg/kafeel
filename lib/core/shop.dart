@@ -168,7 +168,7 @@ class Shop {
       if (p == null) continue;
       var units = line.qty + line.freeQty;
       if (units <= 0) continue;
-      final unitCost = line.qty * line.unitPrice / units;
+      final unitCost = line.qty * line.unitPrice * bill.costFactor / units;
       // Units sold earlier with no stock in the app come out of this batch.
       if (p.oversold > 0) {
         final settle = p.oversold < units ? p.oversold : units;

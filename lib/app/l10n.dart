@@ -146,6 +146,8 @@ const Map<String, List<String>> _t = {
   'lock': ['لاک', 'Lock'],
   'ask_owner': ['یہ کام مالک کرے گا', 'Ask the owner to do this'],
   'sales_by': ['کس نے بیچا', 'Sales by person'],
+  'add_tax': ['ٹیکس شامل کریں', 'Add tax'],
+  'add_bill_discount': ['رعایت شامل کریں', 'Add discount'],
   'discount': ['رعایت', 'Discount'],
   'no_discount': ['رعایت نہیں', 'No discount'],
   'scan_barcode': ['بارکوڈ اسکین کریں', 'Scan barcode'],

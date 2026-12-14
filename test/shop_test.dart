@@ -228,4 +228,25 @@ void main() {
     final s2 = shop.sell([SaleRequestLine(tea, 1)], discount: 999999);
     expect(s2.total, 0);
   });
+
+  test('bill tax and discount change the amount owed and the unit cost', () {
+    final b = PurchaseBill(
+      id: 'pb1',
+      distributorId: 'd1',
+      date: now,
+      lines: [PurchaseLine(productId: 'p1', qty: 10, unitPrice: 40000)],
+      adjustments: const [
+        BillAdjustment('Discount', -20000),
+        BillAdjustment('WHT', 9500),
+      ],
+    );
+    shop.receiveDelivery(b);
+    expect(b.total, 400000 - 20000 + 9500);
+    expect(shop.distributorBalance('d1'), 389500);
+    expect(shop.batches.values.single.unitCost, closeTo(38950, 0.001));
+    final sale = shop.sell([SaleRequestLine(tea, 1)]);
+    expect(sale.cost, 38950);
+    // The next delivery still suggests the list price from the company bill.
+    expect(tea.lastCost, 40000);
+  });
 }
