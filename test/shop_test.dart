@@ -206,4 +206,26 @@ void main() {
     expect(a, 'KF000001');
     expect(shop.newLooseBarcode(), 'KF000002');
   });
+
+  test('a bill discount lowers total, profit and the khata', () {
+    shop.saveCustomer(Customer(id: 'c1', name: 'Bilal'));
+    shop.receiveDelivery(
+      bill([PurchaseLine(productId: 'p1', qty: 10, unitPrice: 40000)]),
+    );
+    final sale = shop.sell(
+      [SaleRequestLine(tea, 2)],
+      customerId: 'c1',
+      discount: 6000,
+    );
+    expect(sale.subtotal, 96000);
+    expect(sale.total, 90000);
+    expect(shop.customerBalance('c1'), 90000);
+    final r = shop.today();
+    expect(r.sales, 90000);
+    expect(r.discounts, 6000);
+    expect(r.profit, 90000 - 80000);
+    // A discount can never be more than the bill.
+    final s2 = shop.sell([SaleRequestLine(tea, 1)], discount: 999999);
+    expect(s2.total, 0);
+  });
 }

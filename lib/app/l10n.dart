@@ -116,6 +116,8 @@ const Map<String, List<String>> _t = {
   'items': ['اشیاء', 'items'],
   'method': ['طریقہ', 'Method'],
   'free': ['مفت', 'free'],
+  'discount': ['رعایت', 'Discount'],
+  'no_discount': ['رعایت نہیں', 'No discount'],
   'scan_barcode': ['بارکوڈ اسکین کریں', 'Scan barcode'],
   'already_added': ['یہ سامان پہلے سے موجود ہے', 'Already added'],
 };

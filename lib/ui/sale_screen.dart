@@ -22,8 +22,72 @@ class SaleScreen extends StatefulWidget {
 class _SaleScreenState extends State<SaleScreen> {
   final List<_CartLine> cart = [];
 
-  int get total =>
+  int discount = 0; // paisa off the whole bill
+
+  int get subtotal =>
       cart.fold(0, (a, l) => a + (l.qty * l.product.salePrice).round());
+  int get total => subtotal - discount.clamp(0, subtotal);
+
+  /// Discount on the whole bill, typed in rupees or as a percent.
+  Future<void> _askDiscount() async {
+    final t = AppScope.of(context).t;
+    final ctrl = TextEditingController();
+    var percent = false;
+    final v = await showDialog<int>(
+      context: context,
+      builder: (c) => StatefulBuilder(
+        builder: (c, set) => AlertDialog(
+          title: Text(t('discount')),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SegmentedButton<bool>(
+                segments: const [
+                  ButtonSegment(value: false, label: Text('Rs')),
+                  ButtonSegment(value: true, label: Text('%')),
+                ],
+                selected: {percent},
+                onSelectionChanged: (s) => set(() => percent = s.first),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: ctrl,
+                autofocus: true,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 28),
+                decoration: InputDecoration(
+                  suffixText: percent ? '%' : 'Rs',
+                  border: const OutlineInputBorder(),
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(c, 0),
+              child: Text(t('no_discount')),
+            ),
+            FilledButton(
+              onPressed: () {
+                final n = double.tryParse(ctrl.text.trim()) ?? 0;
+                Navigator.pop(
+                  c,
+                  percent
+                      ? (subtotal * n.clamp(0, 100) / 100).round()
+                      : toPaisa(ctrl.text),
+                );
+              },
+              child: const Icon(Icons.check),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (v != null) setState(() => discount = v.clamp(0, subtotal));
+  }
 
   Future<void> _add(Product p) async {
     if (p.notForSale) return;
@@ -155,12 +219,21 @@ class _SaleScreenState extends State<SaleScreen> {
     final app = AppScope.of(context);
     final t = app.t;
     final lines = [for (final l in cart) SaleRequestLine(l.product, l.qty)];
-    final sale = app.run((s) => s.sell(lines, customerId: customerId));
+    final sale = app.run(
+      (s) => s.sell(
+        lines,
+        customerId: customerId,
+        discount: total == 0 ? 0 : discount,
+      ),
+    );
     final over = sale.lines.any((l) => l.oversoldQty > 0);
     final who = customerId == null
         ? null
         : app.shop.customers[customerId]?.name;
-    setState(cart.clear);
+    setState(() {
+      cart.clear();
+      discount = 0;
+    });
     final msg = who == null
         ? '${t('saved_cash')}: ${rs(sale.total)}'
         : '${t('saved_credit')}: $who ${rs(sale.total)}';
@@ -210,40 +283,8 @@ class _SaleScreenState extends State<SaleScreen> {
                 style: const TextStyle(color: kMuted, fontSize: 16),
               ),
             ),
-          for (final l in cart)
-            Card(
-              child: ListTile(
-                title: Text(
-                  app.productName(l.product),
-                  style: const TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                subtitle: Text(
-                  '${qtyText(l.qty, l.product.unit)} × ${rs(l.product.salePrice)}',
-                ),
-                trailing: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      rs(l.qty * l.product.salePrice),
-                      style: const TextStyle(
-                        fontSize: 17,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.close, color: Color(0xFF9A2F1F)),
-                      onPressed: () => setState(() => cart.remove(l)),
-                    ),
-                  ],
-                ),
-                onTap: l.product.loose || l.product.unit == Unit.kg
-                    ? null
-                    : () => setState(() => l.qty += 1),
-              ),
-            ),
+          // Newest item first, so it is visible above the keyboard.
+          for (final l in cart.reversed) _cartLine(app, l),
         ],
       ),
       bottomNavigationBar: SafeArea(
@@ -259,12 +300,29 @@ class _SaleScreenState extends State<SaleScreen> {
                     t('total'),
                     style: const TextStyle(fontSize: 16, color: kMuted),
                   ),
-                  const Spacer(),
-                  Text(
-                    rs(total),
-                    style: const TextStyle(
-                      fontSize: 28,
-                      fontWeight: FontWeight.w700,
+                  const SizedBox(width: 8),
+                  // Discount on the whole bill; shows the amount once given.
+                  TextButton.icon(
+                    onPressed: cart.isEmpty ? null : _askDiscount,
+                    icon: const Icon(Icons.sell_outlined),
+                    label: Text(
+                      discount > 0
+                          ? '- ${rs(discount.clamp(0, subtotal))}'
+                          : t('discount'),
+                      style: const TextStyle(fontSize: 16),
+                    ),
+                  ),
+                  Expanded(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: AlignmentDirectional.centerEnd,
+                      child: Text(
+                        rs(total),
+                        style: const TextStyle(
+                          fontSize: 28,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
                     ),
                   ),
                 ],
@@ -296,6 +354,140 @@ class _SaleScreenState extends State<SaleScreen> {
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+
+  bool _byWeight(Product p) =>
+      p.loose || p.unit == Unit.kg || p.unit == Unit.litre;
+
+  /// Change a line's quantity: weight sheet for loose items, number pad otherwise.
+  Future<void> _editQty(_CartLine l) async {
+    if (_byWeight(l.product)) {
+      final q = await _askWeight(l.product);
+      if (q != null && q > 0) setState(() => l.qty = q);
+      return;
+    }
+    final t = AppScope.of(context).t;
+    final ctrl = TextEditingController(text: l.qty.toInt().toString());
+    ctrl.selection = TextSelection(
+      baseOffset: 0,
+      extentOffset: ctrl.text.length,
+    );
+    final q = await showDialog<double>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text(AppScope.of(context).productName(l.product)),
+        content: TextField(
+          controller: ctrl,
+          autofocus: true,
+          keyboardType: TextInputType.number,
+          textAlign: TextAlign.center,
+          style: const TextStyle(fontSize: 32, fontWeight: FontWeight.w700),
+          decoration: InputDecoration(
+            labelText: t('qty'),
+            border: const OutlineInputBorder(),
+          ),
+          onSubmitted: (v) => Navigator.pop(c, double.tryParse(v)),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(c),
+            child: Text(t('cancel')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(c, double.tryParse(ctrl.text)),
+            child: const Icon(Icons.check),
+          ),
+        ],
+      ),
+    );
+    if (q == null) return;
+    setState(() => q <= 0 ? cart.remove(l) : l.qty = q.roundToDouble());
+  }
+
+  Widget _cartLine(AppState app, _CartLine l) {
+    final weight = _byWeight(l.product);
+    Widget round(IconData icon, VoidCallback onTap) => SizedBox(
+      width: 48,
+      height: 48,
+      child: IconButton.filledTonal(
+        onPressed: onTap,
+        icon: Icon(icon, size: 26),
+      ),
+    );
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 10, 6, 10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    app.productName(l.product),
+                    style: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                IconButton(
+                  tooltip: app.t('cancel'),
+                  icon: const Icon(Icons.close, color: Color(0xFF9A2F1F)),
+                  onPressed: () => setState(() => cart.remove(l)),
+                ),
+              ],
+            ),
+            Row(
+              children: [
+                if (!weight)
+                  round(
+                    Icons.remove,
+                    () => setState(
+                      () => l.qty <= 1 ? cart.remove(l) : l.qty -= 1,
+                    ),
+                  ),
+                const SizedBox(width: 6),
+                // Tap the quantity to type it.
+                OutlinedButton(
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(72, 48),
+                  ),
+                  onPressed: () => _editQty(l),
+                  child: Text(
+                    qtyText(l.qty, l.product.unit),
+                    style: const TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                if (!weight) round(Icons.add, () => setState(() => l.qty += 1)),
+                const Spacer(),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(
+                      rs(l.qty * l.product.salePrice),
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    Text(
+                      '× ${rs(l.product.salePrice)}',
+                      style: const TextStyle(color: kMuted, fontSize: 13),
+                    ),
+                  ],
+                ),
+                const SizedBox(width: 8),
+              ],
+            ),
+          ],
         ),
       ),
     );
@@ -334,6 +526,10 @@ String billText(AppState app, Sale sale) {
     b.writeln(
       '${p.nameEn}  ${qtyText(l.qty, p.unit)} × ${rs(l.unitPrice)} = ${rs(l.total)}',
     );
+  }
+  if (sale.discount > 0) {
+    b.writeln('Subtotal: ${rs(sale.subtotal)}');
+    b.writeln('Discount: - ${rs(sale.discount)}');
   }
   b.writeln('Total: ${rs(sale.total)}');
   if (sale.customerId != null) {

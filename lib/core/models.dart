@@ -296,6 +296,7 @@ class Sale {
   final DateTime date;
   final List<SaleLine> lines;
   final String? customerId; // set when sold on credit
+  final int discount; // paisa off the whole bill
   bool cancelled;
 
   Sale({
@@ -303,11 +304,13 @@ class Sale {
     required this.date,
     required this.lines,
     this.customerId,
+    this.discount = 0,
     this.cancelled = false,
   });
 
   bool get onCredit => customerId != null;
-  int get total => lines.fold(0, (a, l) => a + l.total);
+  int get subtotal => lines.fold(0, (a, l) => a + l.total);
+  int get total => subtotal - discount;
   int get cost => lines.fold(0, (a, l) => a + l.cost);
 
   Map<String, Object?> toMap() => {
@@ -315,6 +318,7 @@ class Sale {
     'date': date.toIso8601String(),
     'lines': lines.map((l) => l.toMap()).toList(),
     'customerId': customerId,
+    'discount': discount,
     'cancelled': cancelled,
   };
 
@@ -325,6 +329,7 @@ class Sale {
         .map((e) => SaleLine.fromMap((e as Map).cast<String, Object?>()))
         .toList(),
     customerId: m['customerId'] as String?,
+    discount: (m['discount'] ?? 0) as int,
     cancelled: (m['cancelled'] ?? false) as bool,
   );
 }

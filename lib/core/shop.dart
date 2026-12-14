@@ -30,6 +30,7 @@ class DayReport {
   int cost = 0;
   int returnsValue = 0;
   int returnsCost = 0;
+  int discounts = 0;
   int receivedFromCustomers = 0;
   int paidToDistributors = 0;
   int expenses = 0;
@@ -202,7 +203,11 @@ class Shop {
   /// Takes stock oldest batch first and records the sale. Selling more than
   /// the app thinks is on hand is allowed; the extra uses the last purchase
   /// price and is flagged so the missing delivery can be entered.
-  Sale sell(List<SaleRequestLine> request, {String? customerId}) {
+  Sale sell(
+    List<SaleRequestLine> request, {
+    String? customerId,
+    int discount = 0,
+  }) {
     final lines = <SaleLine>[];
     for (final r in request) {
       final p = r.product;
@@ -236,11 +241,13 @@ class Shop {
         ),
       );
     }
+    final subtotal = lines.fold(0, (a, l) => a + l.total);
     final sale = Sale(
       id: newId(),
       date: clock(),
       lines: lines,
       customerId: customerId,
+      discount: discount.clamp(0, subtotal),
     );
     sales[sale.id] = sale;
     onSave('sales', sale.id, sale.toMap());
@@ -415,6 +422,7 @@ class Shop {
       if (s.cancelled || !inRange(s.date)) continue;
       r.billCount++;
       r.sales += s.total;
+      r.discounts += s.discount;
       r.cost += s.cost;
       if (s.onCredit) {
         r.creditSales += s.total;
