@@ -5,6 +5,8 @@ import 'package:kafeel/app/app_state.dart';
 import 'package:kafeel/core/models.dart';
 import 'package:kafeel/core/shop.dart';
 import 'package:kafeel/main.dart';
+import 'package:kafeel/ui/home_screen.dart';
+import 'package:kafeel/ui/product_form.dart';
 
 void main() {
   testWidgets('home shows today and opens khata and today screens', (
@@ -61,5 +63,16 @@ void main() {
     await state.updateSettings({'urdu': true});
     await tester.pumpAndSettle();
     expect(find.text('فروخت'), findsOneWidget);
+  });
+
+  testWidgets('new product form offers barcode scanning', (tester) async {
+    tester.view.physicalSize = const Size(1170, 2532);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(KafeelApp(state: AppState.memory()));
+    editProduct(tester.element(find.byType(HomeScreen)));
+    await tester.pumpAndSettle();
+    expect(find.text('Scan barcode'), findsOneWidget);
+    expect(find.byTooltip('Scan barcode'), findsOneWidget);
   });
 }

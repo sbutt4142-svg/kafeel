@@ -67,6 +67,17 @@ class _ProductFormState extends State<_ProductForm> {
     dist = p?.distributorId ?? widget.distributorId;
   }
 
+  Future<void> _scan(AppState app) async {
+    final c = await scanBarcode(context);
+    if (c == null || !mounted) return;
+    final found = app.shop.productByBarcode(c);
+    if (found != null && found != widget.existing) {
+      toast(context, '${app.t('already_added')}: ${app.productName(found)}');
+      return;
+    }
+    setState(() => code.text = c);
+  }
+
   @override
   Widget build(BuildContext context) {
     final app = AppScope.of(context);
@@ -85,6 +96,38 @@ class _ProductFormState extends State<_ProductForm> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          // Barcode first: scan it with the camera, or type it.
+          if (!loose) ...[
+            if (code.text.isEmpty)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(64),
+                  ),
+                  icon: const Icon(Icons.qr_code_scanner, size: 30),
+                  label: Text(
+                    t('scan_barcode'),
+                    style: const TextStyle(fontSize: 18),
+                  ),
+                  onPressed: () => _scan(app),
+                ),
+              ),
+            TextField(
+              controller: code,
+              onChanged: (_) => setState(() {}),
+              style: const TextStyle(fontSize: 18),
+              decoration: dec(t('barcode')).copyWith(
+                suffixIcon: IconButton(
+                  iconSize: 30,
+                  tooltip: t('scan_barcode'),
+                  icon: const Icon(Icons.qr_code_scanner, color: kGreen),
+                  onPressed: () => _scan(app),
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+          ],
           TextField(
             controller: ur,
             style: const TextStyle(fontSize: 18),
@@ -140,9 +183,6 @@ class _ProductFormState extends State<_ProductForm> {
             keyboardType: TextInputType.number,
             decoration: dec(t('low_level')),
           ),
-          const SizedBox(height: 12),
-          if (!loose)
-            TextField(controller: code, decoration: dec(t('barcode'))),
           SwitchListTile(
             value: notForSale,
             title: Text(t('not_for_sale')),
