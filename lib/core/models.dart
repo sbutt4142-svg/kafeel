@@ -1,0 +1,452 @@
+// Plain data records for KAFEEL. Money is stored in paisa (1 rupee = 100)
+// as doubles only where cost is spread (free qty); totals are rounded ints.
+
+String newId() => '${DateTime.now().microsecondsSinceEpoch}${_seq++}';
+int _seq = 0;
+
+class Distributor {
+  final String id;
+  String name;
+  String company;
+  String phone;
+  int opening; // paisa the shop already owed when it started using KAFEEL
+
+  Distributor({
+    required this.id,
+    required this.name,
+    this.company = '',
+    this.phone = '',
+    this.opening = 0,
+  });
+
+  Map<String, Object?> toMap() => {
+    'id': id,
+    'name': name,
+    'company': company,
+    'phone': phone,
+    'opening': opening,
+  };
+
+  factory Distributor.fromMap(Map<String, Object?> m) => Distributor(
+    id: m['id'] as String,
+    name: m['name'] as String,
+    company: (m['company'] ?? '') as String,
+    phone: (m['phone'] ?? '') as String,
+    opening: (m['opening'] ?? 0) as int,
+  );
+}
+
+class Customer {
+  final String id;
+  String name;
+  String phone;
+  int opening; // paisa the customer already owed
+  int? creditLimit;
+
+  Customer({
+    required this.id,
+    required this.name,
+    this.phone = '',
+    this.opening = 0,
+    this.creditLimit,
+  });
+
+  Map<String, Object?> toMap() => {
+    'id': id,
+    'name': name,
+    'phone': phone,
+    'opening': opening,
+    'creditLimit': creditLimit,
+  };
+
+  factory Customer.fromMap(Map<String, Object?> m) => Customer(
+    id: m['id'] as String,
+    name: m['name'] as String,
+    phone: (m['phone'] ?? '') as String,
+    opening: (m['opening'] ?? 0) as int,
+    creditLimit: m['creditLimit'] as int?,
+  );
+}
+
+enum Unit { piece, kg, litre, pack }
+
+class Product {
+  final String id;
+  String nameEn;
+  String nameUr;
+  String barcode;
+  String? distributorId;
+  Unit unit;
+  int salePrice; // paisa per unit
+  int lastCost; // paisa per unit, last purchase price
+  double lowStock;
+  bool loose; // sold by weight, uses an app-made barcode
+  bool notForSale; // promotional gift kept in inventory only
+  double oversold; // units sold while the app showed no stock
+
+  Product({
+    required this.id,
+    required this.nameEn,
+    this.nameUr = '',
+    required this.barcode,
+    this.distributorId,
+    this.unit = Unit.piece,
+    this.salePrice = 0,
+    this.lastCost = 0,
+    this.lowStock = 0,
+    this.loose = false,
+    this.notForSale = false,
+    this.oversold = 0,
+  });
+
+  Map<String, Object?> toMap() => {
+    'id': id,
+    'nameEn': nameEn,
+    'nameUr': nameUr,
+    'barcode': barcode,
+    'distributorId': distributorId,
+    'unit': unit.name,
+    'salePrice': salePrice,
+    'lastCost': lastCost,
+    'lowStock': lowStock,
+    'loose': loose,
+    'notForSale': notForSale,
+    'oversold': oversold,
+  };
+
+  factory Product.fromMap(Map<String, Object?> m) => Product(
+    id: m['id'] as String,
+    nameEn: m['nameEn'] as String,
+    nameUr: (m['nameUr'] ?? '') as String,
+    barcode: m['barcode'] as String,
+    distributorId: m['distributorId'] as String?,
+    unit: Unit.values.byName((m['unit'] ?? 'piece') as String),
+    salePrice: (m['salePrice'] ?? 0) as int,
+    lastCost: (m['lastCost'] ?? 0) as int,
+    lowStock: ((m['lowStock'] ?? 0) as num).toDouble(),
+    loose: (m['loose'] ?? false) as bool,
+    notForSale: (m['notForSale'] ?? false) as bool,
+    oversold: ((m['oversold'] ?? 0) as num).toDouble(),
+  );
+}
+
+/// One delivery line's worth of stock. Sales use the oldest batch first.
+class StockBatch {
+  final String id;
+  final String productId;
+  final DateTime date;
+  final String? purchaseBillId;
+  final double qtyIn;
+  double qtyLeft;
+  final double unitCost; // paisa, free units spread into this
+
+  StockBatch({
+    required this.id,
+    required this.productId,
+    required this.date,
+    this.purchaseBillId,
+    required this.qtyIn,
+    required this.qtyLeft,
+    required this.unitCost,
+  });
+
+  Map<String, Object?> toMap() => {
+    'id': id,
+    'productId': productId,
+    'date': date.toIso8601String(),
+    'purchaseBillId': purchaseBillId,
+    'qtyIn': qtyIn,
+    'qtyLeft': qtyLeft,
+    'unitCost': unitCost,
+  };
+
+  factory StockBatch.fromMap(Map<String, Object?> m) => StockBatch(
+    id: m['id'] as String,
+    productId: m['productId'] as String,
+    date: DateTime.parse(m['date'] as String),
+    purchaseBillId: m['purchaseBillId'] as String?,
+    qtyIn: (m['qtyIn'] as num).toDouble(),
+    qtyLeft: (m['qtyLeft'] as num).toDouble(),
+    unitCost: (m['unitCost'] as num).toDouble(),
+  );
+}
+
+class PurchaseLine {
+  final String productId;
+  final double qty; // paid units
+  final double freeQty;
+  final int unitPrice; // paisa per paid unit
+
+  PurchaseLine({
+    required this.productId,
+    required this.qty,
+    this.freeQty = 0,
+    required this.unitPrice,
+  });
+
+  int get total => (qty * unitPrice).round();
+
+  Map<String, Object?> toMap() => {
+    'productId': productId,
+    'qty': qty,
+    'freeQty': freeQty,
+    'unitPrice': unitPrice,
+  };
+
+  factory PurchaseLine.fromMap(Map<String, Object?> m) => PurchaseLine(
+    productId: m['productId'] as String,
+    qty: (m['qty'] as num).toDouble(),
+    freeQty: ((m['freeQty'] ?? 0) as num).toDouble(),
+    unitPrice: m['unitPrice'] as int,
+  );
+}
+
+class PurchaseBill {
+  final String id;
+  final String distributorId;
+  final String billNo;
+  final DateTime date;
+  final List<PurchaseLine> lines;
+  final int paidNow;
+
+  PurchaseBill({
+    required this.id,
+    required this.distributorId,
+    this.billNo = '',
+    required this.date,
+    required this.lines,
+    this.paidNow = 0,
+  });
+
+  int get total => lines.fold(0, (a, l) => a + l.total);
+
+  Map<String, Object?> toMap() => {
+    'id': id,
+    'distributorId': distributorId,
+    'billNo': billNo,
+    'date': date.toIso8601String(),
+    'lines': lines.map((l) => l.toMap()).toList(),
+    'paidNow': paidNow,
+  };
+
+  factory PurchaseBill.fromMap(Map<String, Object?> m) => PurchaseBill(
+    id: m['id'] as String,
+    distributorId: m['distributorId'] as String,
+    billNo: (m['billNo'] ?? '') as String,
+    date: DateTime.parse(m['date'] as String),
+    lines: (m['lines'] as List)
+        .map((e) => PurchaseLine.fromMap((e as Map).cast<String, Object?>()))
+        .toList(),
+    paidNow: (m['paidNow'] ?? 0) as int,
+  );
+}
+
+/// Which batches a sale line used, so a cancellation can put stock back.
+class BatchUse {
+  final String batchId;
+  final double qty;
+  BatchUse(this.batchId, this.qty);
+  Map<String, Object?> toMap() => {'batchId': batchId, 'qty': qty};
+  factory BatchUse.fromMap(Map<String, Object?> m) =>
+      BatchUse(m['batchId'] as String, (m['qty'] as num).toDouble());
+}
+
+class SaleLine {
+  final String productId;
+  final double qty;
+  final int unitPrice; // paisa
+  final int cost; // FIFO cost of the whole line, paisa
+  final List<BatchUse> used;
+  final double oversoldQty;
+
+  SaleLine({
+    required this.productId,
+    required this.qty,
+    required this.unitPrice,
+    required this.cost,
+    this.used = const [],
+    this.oversoldQty = 0,
+  });
+
+  int get total => (qty * unitPrice).round();
+
+  Map<String, Object?> toMap() => {
+    'productId': productId,
+    'qty': qty,
+    'unitPrice': unitPrice,
+    'cost': cost,
+    'used': used.map((u) => u.toMap()).toList(),
+    'oversoldQty': oversoldQty,
+  };
+
+  factory SaleLine.fromMap(Map<String, Object?> m) => SaleLine(
+    productId: m['productId'] as String,
+    qty: (m['qty'] as num).toDouble(),
+    unitPrice: m['unitPrice'] as int,
+    cost: m['cost'] as int,
+    used: ((m['used'] ?? const []) as List)
+        .map((e) => BatchUse.fromMap((e as Map).cast<String, Object?>()))
+        .toList(),
+    oversoldQty: ((m['oversoldQty'] ?? 0) as num).toDouble(),
+  );
+}
+
+class Sale {
+  final String id;
+  final DateTime date;
+  final List<SaleLine> lines;
+  final String? customerId; // set when sold on credit
+  bool cancelled;
+
+  Sale({
+    required this.id,
+    required this.date,
+    required this.lines,
+    this.customerId,
+    this.cancelled = false,
+  });
+
+  bool get onCredit => customerId != null;
+  int get total => lines.fold(0, (a, l) => a + l.total);
+  int get cost => lines.fold(0, (a, l) => a + l.cost);
+
+  Map<String, Object?> toMap() => {
+    'id': id,
+    'date': date.toIso8601String(),
+    'lines': lines.map((l) => l.toMap()).toList(),
+    'customerId': customerId,
+    'cancelled': cancelled,
+  };
+
+  factory Sale.fromMap(Map<String, Object?> m) => Sale(
+    id: m['id'] as String,
+    date: DateTime.parse(m['date'] as String),
+    lines: (m['lines'] as List)
+        .map((e) => SaleLine.fromMap((e as Map).cast<String, Object?>()))
+        .toList(),
+    customerId: m['customerId'] as String?,
+    cancelled: (m['cancelled'] ?? false) as bool,
+  );
+}
+
+enum Party { customer, distributor }
+
+class Payment {
+  final String id;
+  final DateTime date;
+  final Party party;
+  final String partyId;
+  final int amount; // paisa
+  final String method; // cash, bank, jazzcash, easypaisa
+  /// Distributor payments only: purchase bill id -> paisa paid toward it.
+  final Map<String, int> allocations;
+
+  Payment({
+    required this.id,
+    required this.date,
+    required this.party,
+    required this.partyId,
+    required this.amount,
+    this.method = 'cash',
+    this.allocations = const {},
+  });
+
+  Map<String, Object?> toMap() => {
+    'id': id,
+    'date': date.toIso8601String(),
+    'party': party.name,
+    'partyId': partyId,
+    'amount': amount,
+    'method': method,
+    'allocations': allocations,
+  };
+
+  factory Payment.fromMap(Map<String, Object?> m) => Payment(
+    id: m['id'] as String,
+    date: DateTime.parse(m['date'] as String),
+    party: Party.values.byName(m['party'] as String),
+    partyId: m['partyId'] as String,
+    amount: m['amount'] as int,
+    method: (m['method'] ?? 'cash') as String,
+    allocations: ((m['allocations'] ?? const {}) as Map).map(
+      (k, v) => MapEntry(k as String, v as int),
+    ),
+  );
+}
+
+class Expense {
+  final String id;
+  final DateTime date;
+  final String category; // rent, electricity, salary, transport, other
+  final int amount;
+  final String note;
+
+  Expense({
+    required this.id,
+    required this.date,
+    required this.category,
+    required this.amount,
+    this.note = '',
+  });
+
+  Map<String, Object?> toMap() => {
+    'id': id,
+    'date': date.toIso8601String(),
+    'category': category,
+    'amount': amount,
+    'note': note,
+  };
+
+  factory Expense.fromMap(Map<String, Object?> m) => Expense(
+    id: m['id'] as String,
+    date: DateTime.parse(m['date'] as String),
+    category: m['category'] as String,
+    amount: m['amount'] as int,
+    note: (m['note'] ?? '') as String,
+  );
+}
+
+/// A customer return (stock back in) or a return to a distributor (stock out).
+class ReturnRecord {
+  final String id;
+  final DateTime date;
+  final Party party;
+  final String? partyId; // null for a cash customer
+  final String productId;
+  final double qty;
+  final int value; // paisa refunded or credited
+  final int cost; // paisa of stock cost moved
+
+  ReturnRecord({
+    required this.id,
+    required this.date,
+    required this.party,
+    this.partyId,
+    required this.productId,
+    required this.qty,
+    required this.value,
+    required this.cost,
+  });
+
+  Map<String, Object?> toMap() => {
+    'id': id,
+    'date': date.toIso8601String(),
+    'party': party.name,
+    'partyId': partyId,
+    'productId': productId,
+    'qty': qty,
+    'value': value,
+    'cost': cost,
+  };
+
+  factory ReturnRecord.fromMap(Map<String, Object?> m) => ReturnRecord(
+    id: m['id'] as String,
+    date: DateTime.parse(m['date'] as String),
+    party: Party.values.byName(m['party'] as String),
+    partyId: m['partyId'] as String?,
+    productId: m['productId'] as String,
+    qty: (m['qty'] as num).toDouble(),
+    value: m['value'] as int,
+    cost: m['cost'] as int,
+  );
+}
