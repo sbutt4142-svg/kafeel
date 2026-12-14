@@ -381,3 +381,80 @@ class StatTile extends StatelessWidget {
     ),
   );
 }
+
+/// Full-screen camera scanner. Returns the first barcode read, or null.
+Future<String?> scanBarcode(BuildContext context) =>
+    Navigator.of(context)
+        .push<String>(MaterialPageRoute(builder: (_) => const _ScanPage()));
+
+class _ScanPage extends StatefulWidget {
+  const _ScanPage();
+  @override
+  State<_ScanPage> createState() => _ScanPageState();
+}
+
+class _ScanPageState extends State<_ScanPage> {
+  final _controller = MobileScannerController(
+    formats: const [BarcodeFormat.all],
+  );
+  bool _done = false;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppScope.of(context).t;
+    return Scaffold(
+      backgroundColor: Colors.black,
+      appBar: AppBar(title: Text(t('barcode'))),
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          MobileScanner(
+            controller: _controller,
+            onDetect: (cap) {
+              final code = cap.barcodes.firstOrNull?.rawValue;
+              if (_done || code == null || code.isEmpty) return;
+              _done = true;
+              Navigator.pop(context, code);
+            },
+            errorBuilder: (c, e) => Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Text(
+                  'Camera not available (${e.errorCode.name}). Go back and type the barcode.',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: Colors.white),
+                ),
+              ),
+            ),
+          ),
+          Center(
+            child: Container(
+              width: 280,
+              height: 140,
+              decoration: BoxDecoration(
+                border: Border.all(color: const Color(0xFF6FD3A8), width: 3),
+                borderRadius: BorderRadius.circular(14),
+              ),
+            ),
+          ),
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 40,
+            child: Text(
+              t('scan_hint'),
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: Colors.white, fontSize: 18),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

@@ -155,6 +155,16 @@ class _ProductFormState extends State<_ProductForm> {
             ),
             onPressed: () {
               if (en.text.trim().isEmpty && ur.text.trim().isEmpty) return;
+              final dup = loose ? null : app.shop.productByBarcode(code.text);
+              if (dup != null &&
+                  dup != widget.existing &&
+                  code.text.trim().isNotEmpty) {
+                toast(
+                  context,
+                  '${t('already_added')}: ${app.productName(dup)}',
+                );
+                return;
+              }
               final p =
                   widget.existing ??
                   Product(id: newId(), nameEn: '', barcode: '');
