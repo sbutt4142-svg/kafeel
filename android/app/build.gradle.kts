@@ -29,23 +29,26 @@ android {
         versionName = flutter.versionName
     }
 
-    // One permanent key so every build installs over the last one.
-    // CI provides it through environment variables; without them the debug key is used.
-    val keystorePath = System.getenv("KAFEEL_KEYSTORE_PATH")
+    // One permanent test-signing key, kept in this private repo (SALMAN's choice,
+    // 2026-12-14), so every build installs over the last one. Use a new upload key
+    // for the Play Store.
+    val signingProps = java.util.Properties()
+    val signingFile = file("signing/signing.properties")
+    if (signingFile.exists()) signingFile.inputStream().use { signingProps.load(it) }
     signingConfigs {
-        if (keystorePath != null) {
+        if (signingFile.exists()) {
             create("kafeel") {
-                storeFile = file(keystorePath)
-                storePassword = System.getenv("KAFEEL_KEYSTORE_PASSWORD")
-                keyAlias = System.getenv("KAFEEL_KEY_ALIAS")
-                keyPassword = System.getenv("KAFEEL_KEYSTORE_PASSWORD")
+                storeFile = file("signing/kafeel-test.jks")
+                storePassword = signingProps.getProperty("storePassword")
+                keyAlias = signingProps.getProperty("keyAlias")
+                keyPassword = signingProps.getProperty("storePassword")
             }
         }
     }
 
     buildTypes {
         release {
-            signingConfig = if (keystorePath != null) signingConfigs.getByName("kafeel")
+            signingConfig = if (signingFile.exists()) signingConfigs.getByName("kafeel")
                 else signingConfigs.getByName("debug")
         }
     }
