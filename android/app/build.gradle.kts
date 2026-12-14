@@ -29,11 +29,24 @@ android {
         versionName = flutter.versionName
     }
 
+    // One permanent key so every build installs over the last one.
+    // CI provides it through environment variables; without them the debug key is used.
+    val keystorePath = System.getenv("KAFEEL_KEYSTORE_PATH")
+    signingConfigs {
+        if (keystorePath != null) {
+            create("kafeel") {
+                storeFile = file(keystorePath)
+                storePassword = System.getenv("KAFEEL_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("KAFEEL_KEY_ALIAS")
+                keyPassword = System.getenv("KAFEEL_KEYSTORE_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = if (keystorePath != null) signingConfigs.getByName("kafeel")
+                else signingConfigs.getByName("debug")
         }
     }
 }
