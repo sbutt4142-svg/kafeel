@@ -7,6 +7,8 @@ import 'package:intl/intl.dart';
 import '../core/models.dart';
 import '../core/shop.dart';
 import '../data/store.dart';
+import '../market/cloud.dart';
+import '../market/market.dart';
 import 'l10n.dart';
 
 final _num = NumberFormat('#,##0', 'en_US');
@@ -35,7 +37,14 @@ class AppState extends ChangeNotifier {
   final Shop shop;
   Map<String, Object?> settings;
 
-  AppState(this.store, this.shop, this.settings);
+  late final Market market;
+
+  AppState(this.store, this.shop, this.settings, {Cloud? cloud}) {
+    final c = cloud ?? Cloud();
+    c.restore((settings['market'] as Map?)?.cast<String, Object?>());
+    c.onSession = (s) => updateSettings({'market': s});
+    market = Market(c);
+  }
 
   /// In-memory state for tests and previews.
   factory AppState.memory() =>

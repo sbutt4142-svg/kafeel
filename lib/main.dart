@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'app/app_state.dart';
 import 'data/store.dart';
 import 'ui/home_screen.dart';
+import 'ui/market_screens.dart';
 import 'ui/staff.dart';
 import 'ui/widgets.dart';
 
@@ -38,7 +39,10 @@ class KafeelApp extends StatelessWidget {
             textDirection: state.urdu ? TextDirection.rtl : TextDirection.ltr,
             child: child!,
           ),
-          home: !state.isSetUp
+          // The shared market link (web) opens the rate list straight away.
+          home: Uri.base.queryParameters.containsKey('market')
+              ? const MarketScreen()
+              : !state.isSetUp
               ? const SetupScreen()
               : state.locked
               ? const LockScreen()

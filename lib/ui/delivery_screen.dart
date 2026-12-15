@@ -6,7 +6,18 @@ import 'product_form.dart';
 import 'widgets.dart';
 
 class DeliveryScreen extends StatefulWidget {
-  const DeliveryScreen({super.key});
+  /// Filled in when a market order is received into stock.
+  final Distributor? distributor;
+  final List<PurchaseLine> lines;
+  final String billNo;
+  final List<String> missing;
+  const DeliveryScreen({
+    super.key,
+    this.distributor,
+    this.lines = const [],
+    this.billNo = '',
+    this.missing = const [],
+  });
   @override
   State<DeliveryScreen> createState() => _DeliveryScreenState();
 }
@@ -17,6 +28,21 @@ class _DeliveryScreenState extends State<DeliveryScreen> {
   final List<PurchaseLine> lines = [];
 
   final List<BillAdjustment> adjustments = [];
+  bool _started = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_started) return;
+    _started = true;
+    lines.addAll(widget.lines);
+    billNo.text = widget.billNo;
+    final d = widget.distributor;
+    if (d != null) {
+      dist = d;
+      adjustments.addAll(AppScope.of(context).shop.usualAdjustments(d.id));
+    }
+  }
 
   int get linesTotal => lines.fold(0, (a, l) => a + l.total);
 
@@ -329,6 +355,17 @@ class _DeliveryScreenState extends State<DeliveryScreen> {
               ),
             ),
             const SizedBox(height: 12),
+            if (widget.missing.isNotEmpty)
+              Card(
+                color: const Color(0xFFFFF1E3),
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Text(
+                    '${t('not_in_products')}:\n${widget.missing.join('\n')}',
+                    style: const TextStyle(fontSize: 15),
+                  ),
+                ),
+              ),
             ScanBox(onCode: _code, onPick: _addLine),
             const SizedBox(height: 8),
             for (final l in lines) _lineTile(app, l),
@@ -407,11 +444,16 @@ class _DeliveryScreenState extends State<DeliveryScreen> {
                           style: const TextStyle(fontSize: 15, color: kMuted),
                         ),
                         const Spacer(),
-                        Text(
-                          rs(total),
-                          style: const TextStyle(
-                            fontSize: 26,
-                            fontWeight: FontWeight.w700,
+                        Flexible(
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              rs(total),
+                              style: const TextStyle(
+                                fontSize: 26,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
                           ),
                         ),
                       ],

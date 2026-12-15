@@ -4,6 +4,7 @@ import '../app/app_state.dart';
 import 'delivery_screen.dart';
 import 'deals_screen.dart';
 import 'khata_screen.dart';
+import 'market_screens.dart';
 import 'other_screens.dart';
 import 'sale_screen.dart';
 import 'widgets.dart';
@@ -50,6 +51,19 @@ class HomeScreen extends StatelessWidget {
               icon: const Icon(Icons.menu),
               onSelected: (w) => _go(context, w),
               itemBuilder: (_) => [
+                PopupMenuItem(
+                  value: const MarketScreen(),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.storefront, color: kGreen),
+                      const SizedBox(width: 8),
+                      Text(
+                        t('market'),
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                    ],
+                  ),
+                ),
                 PopupMenuItem(
                   value: const ProductsScreen(),
                   child: Text(t('products')),
@@ -161,6 +175,13 @@ class HomeScreen extends StatelessWidget {
             spacing: 8,
             runSpacing: 8,
             children: [
+              if (owner)
+                ActionChip(
+                  avatar: const Icon(Icons.storefront, color: kGreen),
+                  backgroundColor: Colors.white,
+                  label: Text(t('market')),
+                  onPressed: () => _go(context, const MarketScreen()),
+                ),
               if (expiring > 0 && owner)
                 ActionChip(
                   backgroundColor: const Color(0xFFFBE3E0),

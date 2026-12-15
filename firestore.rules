@@ -1,0 +1,42 @@
+rules_version = '2';
+// KAFEEL Market. Paste into Firebase console > Firestore Database > Rules.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isTrader() {
+      return request.auth != null
+        && request.auth.token.email == 'trader@kafeel.app';
+    }
+
+    // Shop details and rate list: everyone can read, only the trader edits.
+    match /market/{doc} {
+      allow read: if true;
+      allow write: if isTrader();
+    }
+    match /items/{item} {
+      allow read: if true;
+      allow write: if isTrader();
+    }
+
+    // Orders: a shopkeeper sees only their own; the trader sees all.
+    match /orders/{id} {
+      allow read: if isTrader()
+        || (request.auth != null && resource.data.shopUid == request.auth.uid);
+      allow create: if request.auth != null
+        && request.resource.data.shopUid == request.auth.uid
+        && request.resource.data.status == 'sent'
+        && request.resource.data.lines.size() > 0
+        && request.resource.data.lines.size() <= 300;
+      allow update: if
+        (isTrader()
+          && request.resource.data.diff(resource.data).affectedKeys()
+               .hasOnly(['status', 'traderNote', 'updatedAt']))
+        || (request.auth != null
+          && resource.data.shopUid == request.auth.uid
+          && resource.data.status == 'sent'
+          && request.resource.data.status == 'cancelled'
+          && request.resource.data.diff(resource.data).affectedKeys()
+               .hasOnly(['status', 'updatedAt']));
+      allow delete: if isTrader();
+    }
+  }
+}
