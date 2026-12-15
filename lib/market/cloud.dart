@@ -5,8 +5,14 @@ import 'package:http/http.dart' as http;
 /// Firebase project settings. Free Spark plan.
 /// Firebase web API keys are not secret; access is controlled by
 /// firestore.rules in the repo root.
-const kFirebaseApiKey = String.fromEnvironment('FB_API_KEY', defaultValue: '');
-const kFirebaseProject = String.fromEnvironment('FB_PROJECT', defaultValue: '');
+const kFirebaseApiKey = String.fromEnvironment(
+  'FB_API_KEY',
+  defaultValue: 'AIzaSyD15YHhLHkelXDi2ztkR5-Zc1tX_nn2M8g',
+);
+const kFirebaseProject = String.fromEnvironment(
+  'FB_PROJECT',
+  defaultValue: 'kafeel-market-1ed72',
+);
 
 /// Web address of the market page, shared with shopkeepers. Empty until
 /// the web version is hosted.
